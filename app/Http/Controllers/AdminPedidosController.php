@@ -97,6 +97,11 @@ class AdminPedidosController extends Controller
                 'cantidad' => $p->cantidad,
                 'precio' => (float) $p->precio,
                 'total' => (float) $p->total,
+                'nombre_cliente' => $p->nombre_cliente,
+                'telefono_cliente' => $p->telefono_cliente,
+                'anticipo' => (float) $p->anticipo,
+                'saldo' => (float) $p->saldo,
+                'estado' => $p->estado,
                 'fecha' => $p->fecha?->format('Y-m-d H:i'),
                 'fecha_entrega' => $p->fecha_entrega?->toDateString(),
                 'color' => $p->color,
@@ -150,9 +155,21 @@ class AdminPedidosController extends Controller
     public function updateCliente(Request $request, PedidoCliente $pedido)
     {
         $datos = $request->validate($this->reglasPedido() + [
+            'nombre_cliente' => ['nullable', 'string', 'max:150'],
+            'telefono_cliente' => ['nullable', 'string', 'max:30'],
+            'anticipo' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'estado' => ['nullable', 'in:pendiente,entregado,cancelado'],
             'color' => ['nullable', 'string', 'max:50'],
             'dedicatoria' => ['nullable', 'string', 'max:500'],
         ]);
+
+        $total = (int) $datos['cantidad'] * (float) $datos['precio'];
+        $anticipo = (float) ($datos['anticipo'] ?? $pedido->anticipo);
+        if ($anticipo > $total) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'anticipo' => 'El anticipo no puede ser mayor que el total del pedido.',
+            ]);
+        }
 
         $pedido->update([
             'sabor' => $datos['sabor'],
@@ -160,6 +177,11 @@ class AdminPedidosController extends Controller
             'tamano' => $datos['tamano'],
             'cantidad' => $datos['cantidad'],
             'precio' => $datos['precio'],
+            'nombre_cliente' => $datos['nombre_cliente'] ?? $pedido->nombre_cliente,
+            'telefono_cliente' => $datos['telefono_cliente'] ?? $pedido->telefono_cliente,
+            'anticipo' => $anticipo,
+            'saldo' => round($total - $anticipo, 2),
+            'estado' => $datos['estado'] ?? $pedido->estado,
             'sucursal_id' => $datos['sucursal_id'],
             'fecha_entrega' => $datos['fecha_entrega'] ?? null,
             'color' => $datos['color'] ?? null,

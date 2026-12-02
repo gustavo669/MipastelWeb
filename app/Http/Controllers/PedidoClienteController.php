@@ -37,6 +37,11 @@ class PedidoClienteController extends Controller
                 'cantidad' => $p->cantidad,
                 'precio' => (float) $p->precio,
                 'total' => (float) $p->total,
+                'nombre_cliente' => $p->nombre_cliente,
+                'telefono_cliente' => $p->telefono_cliente,
+                'anticipo' => (float) $p->anticipo,
+                'saldo' => (float) $p->saldo,
+                'estado' => $p->estado,
                 'fecha_entrega' => $p->fecha_entrega?->toDateString(),
                 'color' => $p->color,
                 'dedicatoria' => $p->dedicatoria,
@@ -54,12 +59,15 @@ class PedidoClienteController extends Controller
         $sucursal = $this->sucursalDelUsuario($request);
 
         $datos = $request->validate([
+            'nombre_cliente' => ['required', 'string', 'max:150'],
+            'telefono_cliente' => ['required', 'string', 'max:30'],
             'sabor' => ['required', 'string', 'max:100'],
             'sabor_personalizado' => ['nullable', 'string', 'max:100'],
             'tamano' => ['required', 'string', 'max:50'],
             'cantidad' => ['required', 'integer', 'min:1', 'max:1000'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
             'precio' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'anticipo' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'color' => ['nullable', 'string', 'max:50'],
             'dedicatoria' => ['nullable', 'string', 'max:500'],
             'detalles' => ['nullable', 'string', 'max:500'],
@@ -101,6 +109,12 @@ class PedidoClienteController extends Controller
             }
         }
 
+        $total = $precio * (int) $datos['cantidad'];
+        $anticipo = (float) ($datos['anticipo'] ?? 0);
+        if ($anticipo > $total) {
+            throw ValidationException::withMessages(['anticipo' => 'El anticipo no puede ser mayor que el total del pedido.']);
+        }
+
         $fotoNombre = null;
         if ($request->hasFile('foto')) {
             $archivo = $request->file('foto');
@@ -113,10 +127,15 @@ class PedidoClienteController extends Controller
                 'sucursal_id' => $sucursal->id,
                 'fecha' => now(),
                 'sabor' => $saborReal,
+                'nombre_cliente' => $datos['nombre_cliente'],
+                'telefono_cliente' => $datos['telefono_cliente'],
                 'sabor_personalizado' => $esOtro ? $saborReal : null,
                 'tamano' => $datos['tamano'],
                 'cantidad' => $datos['cantidad'],
                 'precio' => $precio,
+                'anticipo' => $anticipo,
+                'saldo' => round($total - $anticipo, 2),
+                'estado' => 'pendiente',
                 'fecha_entrega' => $datos['fecha_entrega'],
                 'color' => $datos['color'] ?? null,
                 'dedicatoria' => $datos['dedicatoria'] ?? null,
@@ -139,15 +158,31 @@ class PedidoClienteController extends Controller
         abort_unless($this->esEditable($pedido), 422, 'No se pueden editar pedidos con fecha de entrega pasada.');
 
         $datos = $request->validate([
+            'nombre_cliente' => ['sometimes', 'required', 'string', 'max:150'],
+            'telefono_cliente' => ['sometimes', 'required', 'string', 'max:30'],
             'cantidad' => ['required', 'integer', 'min:1', 'max:1000'],
+            'anticipo' => ['sometimes', 'numeric', 'min:0', 'max:10000000'],
+            'estado' => ['sometimes', 'required', 'in:pendiente,entregado,cancelado'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
             'color' => ['nullable', 'string', 'max:50'],
             'dedicatoria' => ['nullable', 'string', 'max:500'],
             'detalles' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $cantidad = (int) $datos['cantidad'];
+        $anticipo = (float) ($datos['anticipo'] ?? $pedido->anticipo);
+        $total = $cantidad * (float) $pedido->precio;
+        if ($anticipo > $total) {
+            throw ValidationException::withMessages(['anticipo' => 'El anticipo no puede ser mayor que el total del pedido.']);
+        }
+
         $pedido->update([
-            'cantidad' => $datos['cantidad'],
+            'nombre_cliente' => $datos['nombre_cliente'] ?? $pedido->nombre_cliente,
+            'telefono_cliente' => $datos['telefono_cliente'] ?? $pedido->telefono_cliente,
+            'cantidad' => $cantidad,
+            'anticipo' => $anticipo,
+            'saldo' => round($total - $anticipo, 2),
+            'estado' => $datos['estado'] ?? $pedido->estado,
             'fecha_entrega' => $datos['fecha_entrega'],
             'color' => array_key_exists('color', $datos) ? $datos['color'] : $pedido->color,
             'dedicatoria' => array_key_exists('dedicatoria', $datos) ? $datos['dedicatoria'] : $pedido->dedicatoria,

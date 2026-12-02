@@ -15,8 +15,13 @@
     <div class="login-logo"><img src="/Logo.png" alt="Mi Pastel"></div>
     <div class="login-subtitulo">Inicia sesión para continuar</div>
 
+    @if (request()->boolean('sesion_vencida'))
+    <div class="alert alert-warning">Tu sesión venció, vuelve a iniciar sesión. Tus datos escritos quedarán guardados para que puedas revisarlos al regresar.</div>
+    @endif
+
     <form method="POST" action="/login">
       @csrf
+      <input type="hidden" name="return_to" id="returnTo">
       <div class="mb-3">
         <label class="form-label" for="email">Correo</label>
         <input id="email" type="email" name="email" class="form-control" value="{{ old('email') }}" placeholder="correo@ejemplo.com" autocomplete="username" required autofocus>
@@ -34,5 +39,13 @@
   </div>
 </div>
 @include('partials.pwa-script')
+<script>
+const retorno = sessionStorage.getItem('mipastel:volver');
+if (new URLSearchParams(location.search).get('sesion_vencida') === '1' && retorno) {
+  document.getElementById('returnTo').value = retorno;
+} else if (new URLSearchParams(location.search).get('sesion_vencida') !== '1') {
+  sessionStorage.removeItem('mipastel:volver');
+}
+</script>
 </body>
 </html>

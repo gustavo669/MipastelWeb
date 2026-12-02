@@ -25,8 +25,9 @@
     <div class="col-sm-6 col-lg-4"><a class="tile" href="/admin/reportes"><span class="tile-icon"><i class="fa-solid fa-file-pdf"></i></span><h5>Reportes PDF</h5><p>Producción y ventas por día o por rango.</p></a></div>
     <div class="col-sm-6 col-lg-4"><a class="tile" href="/admin/control"><span class="tile-icon"><i class="fa-solid fa-clipboard-check"></i></span><h5>Capturas del día</h5><p>Quién guardó el control diario de cada tienda.</p></a></div>
     <div class="col-sm-6 col-lg-4"><a class="tile" href="/admin/auditoria"><span class="tile-icon"><i class="fa-solid fa-shield-halved"></i></span><h5>Auditoría</h5><p>Historial de quién hizo qué y cuándo.</p></a></div>
+    <div class="col-sm-6 col-lg-4"><a class="tile" href="/admin/usuarios"><span class="tile-icon"><i class="fa-solid fa-users"></i></span><h5>Usuarios</h5><p>Crea cuentas y restablece contraseñas.</p></a></div>
     <div class="col-sm-6 col-lg-4"><a class="tile" href="/productos"><span class="tile-icon"><i class="fa-solid fa-boxes-stacked"></i></span><h5>Productos</h5><p>Catálogo de productos con precios.</p></a></div>
-    <div class="col-sm-6 col-lg-4"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control Diario</h5><p>Inventario, gastos y anticipos por sucursal.</p></a></div>
+    <div class="col-sm-6 col-lg-4"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control diario</h5><p>Inventario, gastos y anticipos por sucursal.</p></a></div>
     @else
     <div class="col-sm-6"><a class="tile" href="/pedidos"><span class="tile-icon"><i class="fa-solid fa-cake-candles"></i></span><h5>Pedidos</h5><p>Registra pedidos de tienda y de clientes, y revisa los de hoy.</p></a></div>
     <div class="col-sm-6"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control Diario</h5><p>Captura el inventario, los gastos y los anticipos del día.</p></a></div>

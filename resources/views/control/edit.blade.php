@@ -53,7 +53,7 @@
     </div>
   </form>
 
-  <form method="POST" action="/control-diario">
+  <form id="formControlDiario" method="POST" action="/control-diario">
     @csrf
     <input type="hidden" name="fecha" value="{{ $fecha }}">
     <input type="hidden" name="sucursal_id" value="{{ $sucursal->id }}">
@@ -141,3 +141,68 @@
   </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+const formControl = document.getElementById('formControlDiario');
+const claveBorradorControl = 'mipastel:control-diario:borrador';
+
+function guardarBorradorControl() {
+  const campos = {};
+  new FormData(formControl).forEach((valor, nombre) => {
+    if (nombre !== '_token') campos[nombre] = valor;
+  });
+  sessionStorage.setItem(claveBorradorControl, JSON.stringify(campos));
+  sessionStorage.setItem('mipastel:volver', location.pathname + location.search);
+}
+
+function restaurarBorradorControl() {
+  const guardado = sessionStorage.getItem(claveBorradorControl);
+  if (!guardado) return;
+  const campos = JSON.parse(guardado);
+  sessionStorage.removeItem(claveBorradorControl);
+  Object.entries(campos).forEach(([nombre, valor]) => {
+    const campo = formControl.elements.namedItem(nombre);
+    if (campo) campo.value = valor;
+  });
+  const aviso = document.createElement('div');
+  aviso.className = 'alert alert-info';
+  aviso.textContent = 'Se restauraron los datos que escribiste antes de que venciera la sesión. Revísalos y guarda el control.';
+  formControl.parentElement.insertBefore(aviso, formControl);
+}
+
+formControl.addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  let respuesta;
+  try {
+    respuesta = await fetch(formControl.action, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+      },
+      body: new FormData(formControl),
+    });
+  } catch (error) {
+    alert('No se pudo contactar al servidor. Tus datos siguen en pantalla; revisa la conexión e inténtalo de nuevo.');
+    return;
+  }
+  if (respuesta.status === 401 || respuesta.status === 419 || (respuesta.redirected && new URL(respuesta.url).pathname === '/login')) {
+    guardarBorradorControl();
+    window.location.assign('/login?sesion_vencida=1');
+    return;
+  }
+  if (respuesta.redirected && respuesta.ok) {
+    window.location.reload();
+    return;
+  }
+  let resultado = {};
+  try { resultado = await respuesta.json(); } catch (error) { resultado = {}; }
+  const mensaje = resultado.errors ? Object.values(resultado.errors).flat()[0] : resultado.message;
+  alert(mensaje || 'No se pudo guardar el control. Tus datos siguen en pantalla.');
+});
+
+restaurarBorradorControl();
+</script>
+@endpush

@@ -36,7 +36,7 @@
           </ul>
         </li>
         <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle {{ request()->is('admin/precios*') || request()->is('admin/reportes*') || request()->is('admin/control*') || request()->is('admin/auditoria*') || request()->is('productos*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <a class="nav-link dropdown-toggle {{ request()->is('admin/precios*') || request()->is('admin/reportes*') || request()->is('admin/control*') || request()->is('admin/auditoria*') || request()->is('admin/usuarios*') || request()->is('productos*') ? 'active' : '' }}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
             Administración
           </a>
           <ul class="dropdown-menu">
@@ -44,6 +44,7 @@
             <li><a class="dropdown-item" href="/admin/reportes"><i class="fa-solid fa-file-pdf me-2"></i>Reportes</a></li>
             <li><a class="dropdown-item" href="/admin/control"><i class="fa-solid fa-clipboard-check me-2"></i>Capturas del día</a></li>
             <li><a class="dropdown-item" href="/admin/auditoria"><i class="fa-solid fa-shield-halved me-2"></i>Auditoría</a></li>
+            <li><a class="dropdown-item" href="/admin/usuarios"><i class="fa-solid fa-users me-2"></i>Usuarios</a></li>
             <li><a class="dropdown-item" href="/productos"><i class="fa-solid fa-boxes-stacked me-2"></i>Productos</a></li>
           </ul>
         </li>
@@ -70,6 +71,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 @include('partials.pwa-script')
+<script>sessionStorage.removeItem('mipastel:volver');</script>
 @stack('scripts')
 </body>
 </html>

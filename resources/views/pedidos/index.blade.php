@@ -60,6 +60,14 @@
             <input type="number" class="form-control" id="{{ $p }}PrecioManual" min="0" step="0.01" placeholder="0.00">
           </div>
           @if ($p === 'c')
+          <div class="col-md-6">
+            <label class="form-label" for="cNombre">Nombre del cliente</label>
+            <input type="text" class="form-control" id="cNombre" maxlength="150" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cTelefono">Teléfono</label>
+            <input type="tel" class="form-control" id="cTelefono" maxlength="30" required>
+          </div>
           <div class="col-md-4">
             <label class="form-label" for="cColor">Color</label>
             <input type="text" class="form-control" id="cColor" maxlength="50" placeholder="Ej: Rosa">
@@ -71,6 +79,10 @@
           <div class="col-md-12">
             <label class="form-label" for="cDetalles">Detalles</label>
             <textarea class="form-control" id="cDetalles" rows="2" maxlength="500" placeholder="Detalles adicionales"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="cAnticipo">Anticipo (Q)</label>
+            <input type="number" class="form-control" id="cAnticipo" min="0" step="0.01" value="0">
           </div>
           <div class="col-md-12">
             <label class="form-label" for="cFoto">Foto de referencia (opcional)</label>
@@ -132,8 +144,8 @@
         <h5 class="titulo mb-3">Pedidos de Cliente</h5>
         <div class="table-responsive">
           <table class="table table-hover table-bordered align-middle">
-            <thead class="table-light"><tr><th>ID</th><th>Sucursal</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>P. unit.</th><th>Total</th><th>Entrega</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Estado</th><th>Acciones</th></tr></thead>
-            <tbody id="tablaC"><tr><td colspan="14" class="text-center">Cargando...</td></tr></tbody>
+            <thead class="table-light"><tr><th>ID</th><th>Sucursal</th><th>Cliente</th><th>Teléfono</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>Total</th><th>Anticipo</th><th>Saldo</th><th>Entrega</th><th>Estado</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
+            <tbody id="tablaC"><tr><td colspan="17" class="text-center">Cargando...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -153,6 +165,18 @@
         <label class="form-label" for="editFecha">Fecha de entrega</label>
         <input type="date" class="form-control mb-3" id="editFecha" min="{{ $hoy }}">
         <div id="editClienteCampos" class="d-none">
+          <label class="form-label" for="editNombreCliente">Nombre del cliente</label>
+          <input type="text" class="form-control mb-3" id="editNombreCliente" maxlength="150">
+          <label class="form-label" for="editTelefonoCliente">Teléfono</label>
+          <input type="tel" class="form-control mb-3" id="editTelefonoCliente" maxlength="30">
+          <label class="form-label" for="editAnticipo">Anticipo (Q)</label>
+          <input type="number" class="form-control mb-3" id="editAnticipo" min="0" step="0.01">
+          <label class="form-label" for="editEstado">Estado</label>
+          <select class="form-select mb-3" id="editEstado">
+            <option value="pendiente">Pendiente</option>
+            <option value="entregado">Entregado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
           <label class="form-label" for="editColor">Color</label>
           <input type="text" class="form-control mb-3" id="editColor" maxlength="50">
           <label class="form-label" for="editDedicatoria">Dedicatoria</label>
@@ -176,6 +200,7 @@ const MANANA = @json($manana);
 const ES_ADMIN = @json($esAdmin);
 const CSRF = document.querySelector('meta[name="csrf-token"]').content;
 const MAX_FOTO_BYTES = 5 * 1024 * 1024;
+const CLAVE_BORRADOR = 'mipastel:pedidos:borrador';
 
 let carrito = [];
 let registrados = { t: [], c: [] };
@@ -203,9 +228,52 @@ async function api(metodo, url, cuerpo) {
     opciones.body = JSON.stringify(cuerpo);
   }
   const resp = await fetch(url, opciones);
+  if (resp.status === 401 || resp.status === 419 || (resp.redirected && new URL(resp.url).pathname === '/login')) {
+    guardarBorradorSesion();
+    window.location.assign('/login?sesion_vencida=1');
+    return { ok: false, sessionExpired: true, data: { message: 'Tu sesión venció, vuelve a iniciar sesión.' } };
+  }
   let data = {};
   try { data = await resp.json(); } catch (e) { data = {}; }
   return { ok: resp.ok, data: data };
+}
+
+function guardarBorradorSesion() {
+  const campos = {};
+  document.querySelectorAll('#panel-t input, #panel-t select, #panel-c input, #panel-c select, #panel-c textarea').forEach((campo) => {
+    if (campo.type !== 'file') campos[campo.id] = campo.value;
+  });
+  sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify({
+    campos: campos,
+    carrito: carrito.map((pedido) => ({ ...pedido, foto: null })),
+    pestaña: document.querySelector('.nav-tabs .nav-link.active')?.id || 'tab-t',
+    fotoEnFormulario: Boolean(el('cFoto').files && el('cFoto').files.length),
+    fotoEnLista: carrito.some((pedido) => pedido.foto),
+  }));
+  sessionStorage.setItem('mipastel:volver', location.pathname + location.search);
+}
+
+function restaurarBorradorSesion() {
+  const guardado = sessionStorage.getItem(CLAVE_BORRADOR);
+  if (!guardado) return;
+  const borrador = JSON.parse(guardado);
+  sessionStorage.removeItem(CLAVE_BORRADOR);
+  Object.entries(borrador.campos || {}).forEach(([id, valor]) => {
+    const campo = el(id);
+    if (!campo) return;
+    campo.value = valor;
+    if (id === 'tSabor' || id === 'cSabor') llenarTamanos(id[0]);
+  });
+  ['t', 'c'].forEach(actualizarPrecios);
+  carrito = Array.isArray(borrador.carrito) ? borrador.carrito : [];
+  renderLista();
+  if (borrador.fotoEnFormulario) {
+    el('cFotoInfo').textContent = 'Vuelve a seleccionar la foto: los navegadores no permiten restaurar archivos después de iniciar sesión.';
+  }
+  if (borrador.fotoEnLista) {
+    alert('La foto de referencia de un pedido en la lista no se pudo restaurar. Quita ese pedido y agrégalo de nuevo seleccionando la foto.');
+  }
+  if (borrador.pestaña) mostrarTab(borrador.pestaña);
 }
 
 function mensajeDeError(data) {
@@ -269,9 +337,12 @@ function limpiarFormulario(p) {
   el(p + 'Cantidad').value = '1';
   el(p + 'Fecha').value = MANANA;
   if (p === 'c') {
+    el('cNombre').value = '';
+    el('cTelefono').value = '';
     el('cColor').value = '';
     el('cDedicatoria').value = '';
     el('cDetalles').value = '';
+    el('cAnticipo').value = '0';
     el('cFoto').value = '';
     el('cFotoInfo').textContent = 'Se reduce automáticamente para subirla rápido.';
   }
@@ -317,6 +388,15 @@ async function agregar(p) {
     alert('Por favor completa todos los campos requeridos');
     return;
   }
+  const anticipo = esCliente ? (parseFloat(el('cAnticipo').value) || 0) : 0;
+  if (esCliente && (anticipo < 0 || anticipo > precio * cantidad)) {
+    alert('El anticipo debe ser igual o menor que el total del pedido.');
+    return;
+  }
+  if (esCliente && (!el('cNombre').value.trim() || !el('cTelefono').value.trim())) {
+    alert('Escribe el nombre y teléfono del cliente.');
+    return;
+  }
   if (esOtro && !saborOtro) {
     alert('Escribe el sabor personalizado');
     return;
@@ -341,6 +421,9 @@ async function agregar(p) {
   };
 
   if (esCliente) {
+    item.nombre_cliente = el('cNombre').value.trim();
+    item.telefono_cliente = el('cTelefono').value.trim();
+    item.anticipo = anticipo;
     item.color = el('cColor').value.trim();
     item.dedicatoria = el('cDedicatoria').value.trim();
     item.detalles = el('cDetalles').value.trim();
@@ -368,6 +451,9 @@ async function agregar(p) {
 function extrasDe(item) {
   if (item.tipo !== 'c') return '<span class="text-muted">-</span>';
   const partes = [];
+  partes.push('Cliente: ' + esc(item.nombre_cliente));
+  if (item.telefono_cliente) partes.push('Teléfono: ' + esc(item.telefono_cliente));
+  if (item.anticipo) partes.push('Anticipo: ' + dinero(item.anticipo));
   if (item.color) partes.push('Color: ' + esc(item.color));
   if (item.dedicatoria) partes.push('Dedicatoria: ' + esc(item.dedicatoria));
   if (item.detalles) partes.push('Detalles: ' + esc(item.detalles));
@@ -417,7 +503,7 @@ function cuerpoDe(item) {
     return cuerpo;
   }
   const fd = new FormData();
-  ['sabor', 'sabor_personalizado', 'tamano', 'cantidad', 'fecha_entrega', 'precio', 'color', 'dedicatoria', 'detalles']
+  ['sabor', 'sabor_personalizado', 'tamano', 'cantidad', 'fecha_entrega', 'precio', 'nombre_cliente', 'telefono_cliente', 'anticipo', 'color', 'dedicatoria', 'detalles']
     .forEach((campo) => fd.append(campo, item[campo] == null ? '' : item[campo]));
   if (item.sucursal_id) fd.append('sucursal_id', item.sucursal_id);
   if (item.foto) fd.append('foto', item.foto, item.foto.name);
@@ -441,6 +527,7 @@ async function registrarTodos() {
     const item = pendientes[i];
     try {
       const r = await api('POST', URL_TIPO[item.tipo], cuerpoDe(item));
+      if (r.sessionExpired) return;
       if (r.ok) {
         exitosos++;
       } else {
@@ -471,9 +558,11 @@ async function registrarTodos() {
 }
 
 /* ---------- Registrados ---------- */
-const estadoBadge = (p) => p.editable
-  ? '<span class="badge bg-success">Editable</span>'
-  : '<span class="badge bg-secondary">Bloqueado</span>';
+const estadoBadge = (p) => {
+  const clases = { pendiente: 'bg-warning text-dark', entregado: 'bg-success', cancelado: 'bg-secondary' };
+  const estado = p.estado || 'pendiente';
+  return '<span class="badge ' + clases[estado] + '">' + esc(estado) + '</span>';
+};
 
 const botonesDe = (p, tipo) => p.editable
   ? '<button type="button" class="btn btn-sm btn-primary me-1" data-editar="' + p.id + '" data-tipo="' + tipo + '">Editar</button>' +
@@ -496,12 +585,12 @@ function filaCliente(p) {
     : '<span class="text-muted">-</span>';
   const color = p.color ? '<span class="badge bg-light text-dark border">' + esc(p.color) + '</span>' : '<span class="text-muted">-</span>';
   return '<tr><td><strong>' + p.id + '</strong></td><td><span class="badge bg-primary">' + esc(p.sucursal) + '</span></td>' +
+    '<td>' + celdaTexto(p.nombre_cliente) + '</td><td>' + celdaTexto(p.telefono_cliente) + '</td>' +
     '<td>' + esc(p.tamano) + '</td><td>' + esc(p.sabor) + '</td><td class="text-center">' + p.cantidad + '</td>' +
-    '<td class="text-end">' + dinero(p.precio) + '</td><td class="text-end"><strong>' + dinero(p.total) + '</strong></td>' +
-    '<td class="text-center">' + esc(p.fecha_entrega || '') + '</td><td class="text-center">' + color + '</td>' +
-    '<td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
-    '<td class="text-center">' + imagen + '</td><td class="text-center">' + estadoBadge(p) + '</td>' +
-    '<td class="text-center text-nowrap">' + botonesDe(p, 'c') + '</td></tr>';
+    '<td class="text-end">' + dinero(p.total) + '</td><td class="text-end">' + dinero(p.anticipo) + '</td><td class="text-end">' + dinero(p.saldo) + '</td>' +
+    '<td class="text-center">' + esc(p.fecha_entrega || '') + '</td><td class="text-center">' + estadoBadge(p) + '</td>' +
+    '<td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
+    '<td class="text-center">' + imagen + '</td><td class="text-center text-nowrap">' + botonesDe(p, 'c') + '</td></tr>';
 }
 
 async function cargarTabla(tipo, idCuerpo, columnas, filaFn) {
@@ -524,7 +613,7 @@ async function cargarTabla(tipo, idCuerpo, columnas, filaFn) {
 async function cargarRegistrados() {
   await Promise.all([
     cargarTabla('t', 'tablaT', 10, filaTienda),
-    cargarTabla('c', 'tablaC', 14, filaCliente),
+    cargarTabla('c', 'tablaC', 17, filaCliente),
   ]);
 }
 
@@ -541,6 +630,10 @@ function abrirEdicion(tipo, id) {
   el('editClienteCampos').classList.toggle('d-none', tipo !== 'c');
   el('editColor').value = p.color || '';
   el('editDedicatoria').value = p.dedicatoria || '';
+  el('editNombreCliente').value = p.nombre_cliente || '';
+  el('editTelefonoCliente').value = p.telefono_cliente || '';
+  el('editAnticipo').value = p.anticipo || 0;
+  el('editEstado').value = p.estado || 'pendiente';
   bootstrap.Modal.getOrCreateInstance(el('modalEditar')).show();
 }
 
@@ -552,10 +645,15 @@ async function guardarEdicion() {
     detalles: el('editDetalles').value,
   };
   if (edicion.tipo === 'c') {
+    cuerpo.nombre_cliente = el('editNombreCliente').value.trim();
+    cuerpo.telefono_cliente = el('editTelefonoCliente').value.trim();
+    cuerpo.anticipo = parseFloat(el('editAnticipo').value) || 0;
+    cuerpo.estado = el('editEstado').value;
     cuerpo.color = el('editColor').value;
     cuerpo.dedicatoria = el('editDedicatoria').value;
   }
   const r = await api('PUT', URL_TIPO[edicion.tipo] + '/' + edicion.id, cuerpo);
+  if (r.sessionExpired) return;
   if (r.ok) {
     bootstrap.Modal.getOrCreateInstance(el('modalEditar')).hide();
     await cargarRegistrados();
@@ -567,6 +665,7 @@ async function guardarEdicion() {
 async function eliminar(tipo, id) {
   if (!confirm('¿Eliminar este pedido? Esta acción no se puede deshacer.')) return;
   const r = await api('DELETE', URL_TIPO[tipo] + '/' + id);
+  if (r.sessionExpired) return;
   if (r.ok) {
     await cargarRegistrados();
   } else {
@@ -610,6 +709,7 @@ el('tab-registrados').addEventListener('shown.bs.tab', cargarRegistrados);
 if (ES_ADMIN) el('sucursalAdmin').addEventListener('change', cargarRegistrados);
 
 renderLista();
+restaurarBorradorSesion();
 cargarRegistrados();
 </script>
 @endpush

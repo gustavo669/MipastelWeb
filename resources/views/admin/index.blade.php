@@ -64,8 +64,8 @@
       <div class="tarjeta">
         <div class="table-responsive">
           <table class="table table-hover table-bordered align-middle">
-            <thead class="table-light"><tr><th>ID</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>P. unit.</th><th>Total</th><th>Sucursal</th><th>Registro</th><th>Entrega</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
-            <tbody id="tablaC"><tr><td colspan="14" class="text-center">Cargando...</td></tr></tbody>
+            <thead class="table-light"><tr><th>ID</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>P. unit.</th><th>Total</th><th>Sucursal</th><th>Registro</th><th>Entrega</th><th>Cliente</th><th>Teléfono</th><th>Anticipo</th><th>Saldo</th><th>Estado</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
+            <tbody id="tablaC"><tr><td colspan="19" class="text-center">Cargando...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -96,6 +96,10 @@
           <div class="col-md-6"><label class="form-label" for="eFecha">Fecha de entrega</label><input type="date" class="form-control" id="eFecha"></div>
           <div id="eClienteCampos" class="d-none col-12">
             <div class="row g-3">
+              <div class="col-md-6"><label class="form-label" for="eNombreCliente">Nombre del cliente</label><input type="text" class="form-control" id="eNombreCliente" maxlength="150"></div>
+              <div class="col-md-6"><label class="form-label" for="eTelefonoCliente">Teléfono</label><input type="tel" class="form-control" id="eTelefonoCliente" maxlength="30"></div>
+              <div class="col-md-4"><label class="form-label" for="eAnticipo">Anticipo (Q)</label><input type="number" class="form-control" id="eAnticipo" min="0" step="0.01"></div>
+              <div class="col-md-4"><label class="form-label" for="eEstado">Estado</label><select class="form-select" id="eEstado"><option value="pendiente">Pendiente</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option></select></div>
               <div class="col-md-4"><label class="form-label" for="eColor">Color</label><input type="text" class="form-control" id="eColor" maxlength="50"></div>
               <div class="col-md-8"><label class="form-label" for="eDedicatoria">Dedicatoria</label><input type="text" class="form-control" id="eDedicatoria" maxlength="500"></div>
             </div>
@@ -186,7 +190,9 @@ function filaCliente(p) {
     '<td class="text-center">' + p.cantidad + '</td><td class="text-end">' + dinero(p.precio) + '</td>' +
     '<td class="text-end"><strong>' + dinero(p.total) + '</strong></td><td><span class="badge bg-primary">' + esc(p.sucursal) + '</span></td>' +
     '<td class="text-center">' + esc(p.fecha || '') + '</td><td class="text-center">' + esc(p.fecha_entrega || '') + '</td>' +
-    '<td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
+    '<td>' + celdaTexto(p.nombre_cliente) + '</td><td>' + celdaTexto(p.telefono_cliente) + '</td>' +
+    '<td class="text-end">' + dinero(p.anticipo) + '</td><td class="text-end">' + dinero(p.saldo) + '</td>' +
+    '<td class="text-center">' + esc(p.estado || 'pendiente') + '</td><td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
     '<td class="text-center">' + imagen + '</td><td class="text-center text-nowrap">' + botones(p, 'c') + '</td></tr>';
 }
 
@@ -221,7 +227,7 @@ async function aplicarFiltro() {
   }
   await Promise.all([
     cargarTipo('n', 'tablaN', 10, filaNormal, 'statTiendas', 'statIngresosTiendas'),
-    cargarTipo('c', 'tablaC', 14, filaCliente, 'statClientes', 'statIngresosClientes'),
+    cargarTipo('c', 'tablaC', 19, filaCliente, 'statClientes', 'statIngresosClientes'),
   ]);
 }
 
@@ -261,6 +267,10 @@ function abrirEdicion(tipo, id) {
   el('eClienteCampos').classList.toggle('d-none', tipo !== 'c');
   el('eColor').value = p.color || '';
   el('eDedicatoria').value = p.dedicatoria || '';
+  el('eNombreCliente').value = p.nombre_cliente || '';
+  el('eTelefonoCliente').value = p.telefono_cliente || '';
+  el('eAnticipo').value = p.anticipo || 0;
+  el('eEstado').value = p.estado || 'pendiente';
   actualizarTotalEdicion();
   bootstrap.Modal.getOrCreateInstance(el('modalEditar')).show();
 }
@@ -277,6 +287,10 @@ async function guardarEdicion() {
     detalles: el('eDetalles').value,
   };
   if (edicion.tipo === 'c') {
+    cuerpo.nombre_cliente = el('eNombreCliente').value.trim();
+    cuerpo.telefono_cliente = el('eTelefonoCliente').value.trim();
+    cuerpo.anticipo = parseFloat(el('eAnticipo').value) || 0;
+    cuerpo.estado = el('eEstado').value;
     cuerpo.color = el('eColor').value;
     cuerpo.dedicatoria = el('eDedicatoria').value;
   }

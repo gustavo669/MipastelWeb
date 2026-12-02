@@ -16,8 +16,12 @@ class AuthController extends Controller
     /** Cuánto dura el bloqueo, en segundos (5 minutos). */
     private const BLOQUEO_SEGUNDOS = 300;
 
-    public function showLogin()
+    public function showLogin(Request $request)
     {
+        if ($request->user() && ! $request->boolean('sesion_vencida')) {
+            return redirect()->route('dashboard');
+        }
+
         return view('auth.login');
     }
 
@@ -44,6 +48,19 @@ class AuthController extends Controller
         if (Auth::attempt($credenciales)) {
             RateLimiter::clear($clave);
             $request->session()->regenerate();
+
+            $destino = $request->input('return_to');
+            $partesDestino = is_string($destino) ? parse_url($destino) : false;
+            $ruta = is_array($partesDestino) ? ($partesDestino['path'] ?? null) : null;
+            $esRutaLocal = is_array($partesDestino)
+                && ! isset($partesDestino['scheme'])
+                && ! isset($partesDestino['host'])
+                && str_starts_with($destino, '/')
+                && ! str_starts_with($destino, '//');
+
+            if ($esRutaLocal && in_array($ruta, ['/pedidos', '/control-diario'], true)) {
+                return redirect()->to($destino);
+            }
 
             return redirect()->intended('/dashboard');
         }

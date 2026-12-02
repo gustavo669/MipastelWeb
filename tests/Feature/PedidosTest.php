@@ -71,6 +71,7 @@ class PedidosTest extends TestCase
             'tamano' => 'Mediano',
             'cantidad' => 2,
             'precio' => 125,
+            'saldo' => 250,
             'fecha' => now(),
             'fecha_entrega' => $entrega ?? today()->addDay()->toDateString(),
         ]);
@@ -85,6 +86,28 @@ class PedidosTest extends TestCase
     {
         $this->get('/pedidos')->assertRedirect('/login');
         $this->postJson('/pedidos/normales', [])->assertUnauthorized();
+    }
+
+    public function test_login_muestra_mensaje_de_sesion_vencida_y_regresa_al_pedido(): void
+    {
+        $this->get('/login?sesion_vencida=1')
+            ->assertOk()
+            ->assertSee('Tu sesión venció, vuelve a iniciar sesión.');
+
+        $this->post('/login', [
+            'email' => $this->tiendaJutiapa->email,
+            'password' => 'clave-de-prueba',
+            'return_to' => '/pedidos',
+        ])->assertRedirect('/pedidos');
+    }
+
+    public function test_login_no_acepta_redirecciones_externas(): void
+    {
+        $this->post('/login', [
+            'email' => $this->tiendaJutiapa->email,
+            'password' => 'clave-de-prueba',
+            'return_to' => 'https://ejemplo-malicioso.test/pedidos',
+        ])->assertRedirect('/dashboard');
     }
 
     public function test_el_precio_sale_del_catalogo_y_no_de_lo_que_manda_el_navegador(): void
@@ -165,6 +188,8 @@ class PedidosTest extends TestCase
     public function test_pedido_de_cliente_con_sabor_otro_exige_precio_manual(): void
     {
         $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
+            'nombre_cliente' => 'Ana López',
+            'telefono_cliente' => '5555-0101',
             'sabor' => 'Otro',
             'sabor_personalizado' => 'Maracuyá',
             'tamano' => 'Grande',
@@ -173,6 +198,8 @@ class PedidosTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('precio');
 
         $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
+            'nombre_cliente' => 'Ana López',
+            'telefono_cliente' => '5555-0101',
             'sabor' => 'Otro',
             'sabor_personalizado' => 'Maracuyá',
             'tamano' => 'Grande',
@@ -184,9 +211,68 @@ class PedidosTest extends TestCase
         $this->assertSame(1, PedidoCliente::count());
     }
 
+    public function test_pedido_cliente_guarda_anticipo_saldo_y_estado_y_actualiza_el_saldo(): void
+    {
+        $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
+            'nombre_cliente' => 'Ana López',
+            'telefono_cliente' => '5555-0101',
+            'sabor' => 'Fresas',
+            'tamano' => 'Mediano',
+            'cantidad' => 2,
+            'anticipo' => 50,
+            'fecha_entrega' => today()->addDay()->toDateString(),
+        ])->assertCreated();
+
+        $pedido = PedidoCliente::firstOrFail();
+        $this->assertSame('pendiente', $pedido->estado);
+        $this->assertEquals(250, $pedido->total);
+        $this->assertEquals(50, $pedido->anticipo);
+        $this->assertEquals(200, $pedido->saldo);
+
+        $this->putJson("/pedidos/clientes/{$pedido->id}", [
+            'nombre_cliente' => 'Ana López',
+            'telefono_cliente' => '5555-0101',
+            'cantidad' => 3,
+            'anticipo' => 75,
+            'estado' => 'entregado',
+            'fecha_entrega' => today()->addDay()->toDateString(),
+        ])->assertOk();
+
+        $pedido->refresh();
+        $this->assertEquals(375, $pedido->total);
+        $this->assertEquals(300, $pedido->saldo);
+        $this->assertSame('entregado', $pedido->estado);
+
+        $this->putJson("/pedidos/clientes/{$pedido->id}", [
+            'cantidad' => 1,
+            'anticipo' => 126,
+            'fecha_entrega' => today()->addDay()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors('anticipo');
+    }
+
+    public function test_admin_puede_administrar_usuarios_y_el_comando_reinicia_claves(): void
+    {
+        $this->actingAs($this->admin)->postJson('/admin/usuarios', [
+            'name' => 'Tienda Nueva',
+            'email' => 'nueva@mipastel.test',
+            'rol' => 'sucursal',
+            'sucursal_id' => $this->jutiapa->id,
+        ])->assertCreated()
+            ->assertJsonPath('usuario.email', 'nueva@mipastel.test')
+            ->assertJsonStructure(['usuario' => ['password_temporal']]);
+
+        $nuevo = User::where('email', 'nueva@mipastel.test')->firstOrFail();
+        $this->actingAs($this->admin)->postJson("/admin/usuarios/{$nuevo->id}/clave")
+            ->assertOk()->assertJsonStructure(['password_temporal']);
+
+        $this->artisan('mipastel:clave', ['email' => $nuevo->email, '--password' => 'clave-prueba-123'])
+            ->assertSuccessful();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('clave-prueba-123', $nuevo->fresh()->password));
+    }
+
     public function test_una_tienda_no_entra_a_las_pantallas_del_administrador(): void
     {
-        foreach (['/admin', '/admin/precios', '/admin/auditoria', '/admin/reportes', '/productos'] as $ruta) {
+        foreach (['/admin', '/admin/precios', '/admin/auditoria', '/admin/reportes', '/admin/usuarios', '/productos'] as $ruta) {
             $this->actingAs($this->tiendaJutiapa)->get($ruta)->assertForbidden();
         }
 
@@ -197,6 +283,28 @@ class PedidosTest extends TestCase
     public function test_el_admin_si_entra_al_panel(): void
     {
         $this->actingAs($this->admin)->get('/admin')->assertOk();
+    }
+
+    public function test_acceso_a_usuarios_aparece_en_inicio_solo_para_el_admin(): void
+    {
+        $this->actingAs($this->admin)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Usuarios')
+            ->assertSee('Control diario')
+            ->assertSee('href="/admin/usuarios"', false);
+
+        $this->actingAs($this->tiendaJutiapa)->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('href="/admin/usuarios"', false);
+    }
+
+    public function test_la_pantalla_de_pedidos_muestra_datos_del_cliente_y_pagos(): void
+    {
+        $this->actingAs($this->tiendaJutiapa)->get('/pedidos')
+            ->assertOk()
+            ->assertSee('Nombre del cliente')
+            ->assertSee('Teléfono')
+            ->assertSee('Anticipo (Q)');
     }
 
     public function test_admin_filtra_por_fecha_de_registro_aunque_la_entrega_sea_futura(): void
@@ -240,6 +348,8 @@ class PedidosTest extends TestCase
                 ->assertCreated();
 
             $this->postJson('/pedidos/clientes', [
+                'nombre_cliente' => 'Ana López',
+                'telefono_cliente' => '5555-0101',
                 'sabor' => 'Fresas',
                 'tamano' => 'Mediano',
                 'cantidad' => 1,

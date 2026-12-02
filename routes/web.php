@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminAuditoriaController;
 use App\Http\Controllers\AdminControlDiarioController;
 use App\Http\Controllers\AdminPedidosController;
 use App\Http\Controllers\AdminPrecioController;
+use App\Http\Controllers\AdminUsuariosController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ControlDiarioController;
 use App\Http\Controllers\ControlDiarioPdfController;
@@ -19,11 +20,8 @@ Route::redirect('/', '/dashboard');
 // Aviso que el service worker muestra cuando no hay internet (debe ser público)
 Route::view('/offline', 'offline');
 
-// Solo para quien aún no inició sesión
-Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
-});
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login']);
 
 // Para cualquier usuario con sesión iniciada
 Route::middleware('auth')->group(function () {
@@ -58,6 +56,10 @@ Route::middleware('auth')->group(function () {
         ]))->name('productos');
 
         Route::prefix('admin')->group(function () {
+            Route::get('/usuarios', [AdminUsuariosController::class, 'index'])->name('admin.usuarios');
+            Route::post('/usuarios', [AdminUsuariosController::class, 'store']);
+            Route::post('/usuarios/{usuario}/clave', [AdminUsuariosController::class, 'resetear']);
+
             // Pedidos de todas las sucursales
             Route::get('/', [AdminPedidosController::class, 'index'])->name('admin');
             Route::get('/normales', [AdminPedidosController::class, 'normales']);

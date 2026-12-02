@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "gustavo669/mipastelweb",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Sistema web de pedidos y control diario para Mi Pastel.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {

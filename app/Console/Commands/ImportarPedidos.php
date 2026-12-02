@@ -62,6 +62,14 @@ class ImportarPedidos extends Command
                     $registro[$columna] = ($valor === '') ? null : $valor;
                 }
 
+                if ($tabla === 'pedidos_clientes') {
+                    $registro['anticipo'] = (float) ($registro['anticipo'] ?? 0);
+                    $registro['saldo'] = isset($registro['saldo'])
+                        ? (float) $registro['saldo']
+                        : round(((float) ($registro['cantidad'] ?? 0) * (float) ($registro['precio'] ?? 0)) - $registro['anticipo'], 2);
+                    $registro['estado'] = $registro['estado'] ?? 'pendiente';
+                }
+
                 // sucursal (texto) -> sucursal_id
                 $registro['sucursal_id'] = $this->sucursalId($registro['sucursal']);
                 unset($registro['sucursal']);

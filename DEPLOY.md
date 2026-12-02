@@ -140,6 +140,7 @@ Ya dentro, ejecuta:
 cd /var/www/html
 php artisan db:seed --force      # sucursales, productos, precios y el administrador
 php artisan mipastel:usuarios    # un usuario por sucursal, con contraseña aleatoria
+php artisan mipastel:clave       # restablece una clave olvidada por correo
 ```
 
 Cada comando **muestra las contraseñas una sola vez**: cópialas de inmediato y entrégalas a cada sucursal.
@@ -184,10 +185,33 @@ el volumen de fotos junto con MySQL.
 | Las fotos desaparecen tras un despliegue | El volumen no está conectado al servicio de la app o el mount path no es exactamente `/var/www/html/storage/app/public`. |
 | Quedó la cuenta de prueba vencida | Pasa a Hobby antes de que se borren los volúmenes (30 días después de acabarse el crédito). |
 
+### Respaldos: requisito antes de operar
+
+Los pedidos y controles viven en MySQL, y las fotos están en el volumen de la app. Configura ambos respaldos en
+Railway antes de cargar datos reales:
+
+1. En el servicio MySQL de Railway, activa los respaldos automáticos disponibles para el servicio y comprueba su
+   frecuencia, retención y fecha de vencimiento desde el panel. Haz una restauración de prueba antes del lanzamiento;
+   una copia que nunca se probó no es suficiente.
+2. Activa el acceso TCP público de MySQL desde Networking y guarda su URL de conexión de forma privada. Una vez por
+   semana, desde una PC con `mysqldump` instalado, configura `$env:MIPASTEL_MYSQL_PUBLIC_URL` con esa URL y ejecuta:
+
+   ```powershell
+   .\scripts\backup-mysql.ps1
+   ```
+
+   El archivo `backups\mipastel_AAAAMMDD_HHMMSS.sql` queda en la PC local y está excluido de Git. Guárdalo también
+   en un lugar cifrado separado del equipo. No pegues la URL ni la contraseña en el repositorio, issues o chats.
+3. Las fotos no están dentro de MySQL. Descarga o copia también el volumen
+   `/var/www/html/storage/app/public` semanalmente y conserva esa copia junto con el dump, o usa una política de
+   respaldos de volúmenes separada.
+4. Anota responsable y fecha de cada copia, y prueba periódicamente restaurar tanto la base como las fotos.
+
+La configuración de Railway no se puede aplicar desde este repositorio: debe activarla la persona con acceso al
+proyecto y confirmar que el plan del servicio incluye respaldos y restauración.
+
 ### Mantenimiento
 
-- **Respaldos:** los pedidos y controles viven en MySQL. Railway ofrece respaldos manuales y automáticos para
-  servicios con volumen; revisa en el volumen de MySQL qué incluye tu plan, y exporta la base de vez en cuando.
 - Para actualizar los celulares después de cambiar estilos o el ícono, sube el número `VERSION` en `public/sw.js`.
 - Pruebas automáticas antes de publicar cambios: `php artisan test`.
 
