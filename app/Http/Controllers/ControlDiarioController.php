@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\ControlDiarioCambios;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ControlDiarioController extends Controller
 {
@@ -89,15 +90,50 @@ class ControlDiarioController extends Controller
         ]);
     }
 
+    /**
+     * Para cada producto: lo que sale (inventario final, porciones, familia y mal estado) no puede ser mayor
+     * que lo que había (inventario inicial + envío). Si lo fuera, "vendido" quedaría negativo y los reportes mentirían.
+     */
+    private function validarInventarioCoherente(Request $request): void
+    {
+        $nombres = Producto::pluck('nombre', 'id');
+        $errores = [];
+
+        foreach ((array) $request->input('conteos', []) as $productoId => $c) {
+            $hay = (int) ($c['inv_inicial'] ?? 0) + (int) ($c['envio'] ?? 0);
+            $sale = (int) ($c['pasteles_porcion'] ?? 0) + (int) ($c['gastos_familia'] ?? 0)
+                + (int) ($c['mal_estado'] ?? 0) + (int) ($c['inv_final'] ?? 0);
+
+            if ($sale > $hay) {
+                $nombre = $nombres[$productoId] ?? "producto $productoId";
+                $errores["conteos.$productoId.inv_final"] =
+                    "{$nombre}: el inventario final, porciones, familia y mal estado suman {$sale}, pero solo había {$hay} (inventario inicial + envío).";
+            }
+        }
+
+        if ($errores) {
+            throw ValidationException::withMessages($errores);
+        }
+    }
+
     public function update(Request $request)
     {
+        // Nunca en el futuro. Una sucursal solo puede corregir los últimos días (configurable); el admin, cualquiera.
+        $reglasFecha = ['required', 'date', 'before_or_equal:today'];
+        if ($request->user()->rol !== 'admin') {
+            $dias = (int) config('mipastel.control_dias_atras', 7);
+            $reglasFecha[] = 'after_or_equal:' . now()->subDays($dias)->toDateString();
+        }
+
         $request->validate([
-            'fecha' => ['required', 'date'],
+            'fecha' => $reglasFecha,
             'conteos.*.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'gastos.*' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'anticipos.*.no_orden' => ['nullable', 'string', 'max:50'],
             'anticipos.*.monto' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ]);
+
+        $this->validarInventarioCoherente($request);
 
         $sucursal = $this->sucursalActual($request);
         $fecha = $request->input('fecha');
@@ -115,10 +151,10 @@ class ControlDiarioController extends Controller
         $gastosNuevos = [];
         $anticiposNuevos = [];
 
-        DB::transaction(function () use ($request, $sucursal, $fecha, $ahora, &$conteosNuevos, &$gastosNuevos, &$anticiposNuevos) {
+        DB::transaction(function () use ($request, $sucursal, $fecha, $ahora, $conteosAntes, &$conteosNuevos, &$gastosNuevos, &$anticiposNuevos) {
             // 1) Conteos de todos los productos del catálogo
             $filas = [];
-            foreach (Producto::pluck('id') as $productoId) {
+            foreach (Producto::where('activo', true)->pluck('id') as $productoId) {
                 $fila = [
                     'sucursal_id' => $sucursal->id,
                     'fecha' => $fecha,
@@ -132,6 +168,12 @@ class ControlDiarioController extends Controller
                 }
                 $filas[] = $fila;
                 $conteosNuevos[$productoId] = array_intersect_key($fila, array_flip(self::CAMPOS_CONTEO));
+            }
+
+            // Los productos inactivos no aparecen en el formulario: se dejan intactos, y en el historial
+            // figuran sin cambios en vez de aparecer como borrados.
+            foreach ($conteosAntes as $productoId => $fila) {
+                $conteosNuevos[$productoId] ??= $fila;
             }
 
             ControlInventario::upsert(
