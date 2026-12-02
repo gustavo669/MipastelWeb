@@ -110,6 +110,7 @@ class PedidoTiendaController extends Controller
 
         $pedido = PedidoNormal::create([
             'sucursal_id' => $sucursal->id,
+            'fecha' => now(),
             'sabor' => $saborReal,
             'sabor_personalizado' => $esOtro ? $saborReal : null,
             'tamano' => $datos['tamano'],

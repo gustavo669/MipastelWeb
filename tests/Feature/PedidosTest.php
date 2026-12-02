@@ -7,6 +7,7 @@ use App\Models\PedidoNormal;
 use App\Models\Precio;
 use App\Models\Sucursal;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,9 +16,13 @@ class PedidosTest extends TestCase
     use RefreshDatabase;
 
     private Sucursal $jutiapa;
+
     private Sucursal $progreso;
+
     private User $tiendaJutiapa;
+
     private User $tiendaProgreso;
+
     private User $admin;
 
     protected function setUp(): void
@@ -45,9 +50,22 @@ class PedidosTest extends TestCase
         ]);
     }
 
-    private function pedido(Sucursal $sucursal, string $entrega = null): PedidoNormal
+    private function pedido(Sucursal $sucursal, ?string $entrega = null): PedidoNormal
     {
         return PedidoNormal::create([
+            'sucursal_id' => $sucursal->id,
+            'sabor' => 'Fresas',
+            'tamano' => 'Mediano',
+            'cantidad' => 2,
+            'precio' => 125,
+            'fecha' => now(),
+            'fecha_entrega' => $entrega ?? today()->addDay()->toDateString(),
+        ]);
+    }
+
+    private function pedidoCliente(Sucursal $sucursal, ?string $entrega = null): PedidoCliente
+    {
+        return PedidoCliente::create([
             'sucursal_id' => $sucursal->id,
             'sabor' => 'Fresas',
             'tamano' => 'Mediano',
@@ -179,5 +197,104 @@ class PedidosTest extends TestCase
     public function test_el_admin_si_entra_al_panel(): void
     {
         $this->actingAs($this->admin)->get('/admin')->assertOk();
+    }
+
+    public function test_admin_filtra_por_fecha_de_registro_aunque_la_entrega_sea_futura(): void
+    {
+        $normal = $this->pedido($this->jutiapa, today()->addDay()->toDateString());
+        $cliente = $this->pedidoCliente($this->jutiapa, today()->addDay()->toDateString());
+        $ayer = $this->pedido($this->jutiapa);
+        $ayer->update(['fecha' => now()->subDay()]);
+
+        $this->actingAs($this->admin)
+            ->getJson('/admin/normales?'.http_build_query([
+                'fecha_inicio' => today()->toDateString(),
+                'fecha_fin' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'pedidos')
+            ->assertJsonPath('pedidos.0.id', $normal->id);
+
+        $this->actingAs($this->admin)
+            ->getJson('/admin/clientes?'.http_build_query([
+                'fecha_inicio' => today()->toDateString(),
+                'fecha_fin' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'pedidos')
+            ->assertJsonPath('pedidos.0.id', $cliente->id);
+    }
+
+    public function test_pedidos_registrados_se_muestran_el_mismo_dia_en_ambos_listados(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2030-01-15 20:30:00', 'America/Guatemala'));
+
+        try {
+            $this->actingAs($this->tiendaJutiapa)
+                ->postJson('/pedidos/normales', [
+                    'sabor' => 'Fresas',
+                    'tamano' => 'Mediano',
+                    'cantidad' => 1,
+                    'fecha_entrega' => today()->addDay()->toDateString(),
+                ])
+                ->assertCreated();
+
+            $this->postJson('/pedidos/clientes', [
+                'sabor' => 'Fresas',
+                'tamano' => 'Mediano',
+                'cantidad' => 1,
+                'fecha_entrega' => today()->addDay()->toDateString(),
+            ])->assertCreated();
+
+            $this->getJson('/pedidos/normales')->assertOk()->assertJsonCount(1, 'pedidos');
+            $this->getJson('/pedidos/clientes')->assertOk()->assertJsonCount(1, 'pedidos');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_botones_de_editar_y_eliminar_pedido_admin_funcionan_en_ambos_listados(): void
+    {
+        $normal = $this->pedido($this->jutiapa);
+        $cliente = $this->pedidoCliente($this->jutiapa);
+        $datos = [
+            'sabor' => 'Vainilla',
+            'tamano' => 'Grande',
+            'cantidad' => 3,
+            'precio' => 150,
+            'sucursal_id' => $this->progreso->id,
+            'fecha_entrega' => today()->addDays(2)->toDateString(),
+            'detalles' => 'Sin nueces',
+        ];
+
+        $this->actingAs($this->admin)
+            ->putJson("/admin/normales/{$normal->id}", $datos)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertDatabaseHas('pedidos_normales', [
+            'id' => $normal->id,
+            'sucursal_id' => $this->progreso->id,
+            'sabor' => 'Vainilla',
+            'cantidad' => 3,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->putJson("/admin/clientes/{$cliente->id}", $datos + [
+                'color' => 'Azul',
+                'dedicatoria' => 'Felicidades',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->assertDatabaseHas('pedidos_clientes', [
+            'id' => $cliente->id,
+            'sucursal_id' => $this->progreso->id,
+            'color' => 'Azul',
+            'dedicatoria' => 'Felicidades',
+        ]);
+
+        $this->actingAs($this->admin)->deleteJson("/admin/normales/{$normal->id}")->assertOk();
+        $this->actingAs($this->admin)->deleteJson("/admin/clientes/{$cliente->id}")->assertOk();
+        $this->assertDatabaseMissing('pedidos_normales', ['id' => $normal->id]);
+        $this->assertDatabaseMissing('pedidos_clientes', ['id' => $cliente->id]);
     }
 }

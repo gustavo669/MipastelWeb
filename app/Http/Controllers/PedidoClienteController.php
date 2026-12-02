@@ -111,6 +111,7 @@ class PedidoClienteController extends Controller
         try {
             $pedido = PedidoCliente::create([
                 'sucursal_id' => $sucursal->id,
+                'fecha' => now(),
                 'sabor' => $saborReal,
                 'sabor_personalizado' => $esOtro ? $saborReal : null,
                 'tamano' => $datos['tamano'],
