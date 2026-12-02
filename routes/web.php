@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminPedidosController;
 use App\Http\Controllers\AdminPrecioController;
 use App\Http\Controllers\AdminUsuariosController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CambiarClaveController;
 use App\Http\Controllers\ControlDiarioController;
 use App\Http\Controllers\ControlDiarioPdfController;
 use App\Http\Controllers\PedidoClienteController;
@@ -24,8 +25,10 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 
 // Para cualquier usuario con sesión iniciada
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/mi-clave', [CambiarClaveController::class, 'edit'])->name('clave.edit');
+    Route::put('/mi-clave', [CambiarClaveController::class, 'update'])->name('clave.update');
     Route::view('/dashboard', 'dashboard')->name('dashboard');
 
     // Precio de un sabor y tamaño
@@ -59,6 +62,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/usuarios', [AdminUsuariosController::class, 'index'])->name('admin.usuarios');
             Route::post('/usuarios', [AdminUsuariosController::class, 'store']);
             Route::post('/usuarios/{usuario}/clave', [AdminUsuariosController::class, 'resetear']);
+            Route::patch('/usuarios/{usuario}/estado', [AdminUsuariosController::class, 'cambiarEstado']);
 
             // Pedidos de todas las sucursales
             Route::get('/', [AdminPedidosController::class, 'index'])->name('admin');

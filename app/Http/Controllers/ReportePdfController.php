@@ -9,6 +9,7 @@ use App\Support\ReportePedidos;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Reportes PDF para el administrador. Las rutas van dentro del grupo con middleware rol:admin.
@@ -84,6 +85,7 @@ class ReportePdfController extends Controller
         $consulta = fn (string $modelo) => $modelo::with('sucursal')
             ->whereDate('fecha', '>=', $f['fecha_inicio'])
             ->whereDate('fecha', '<=', $f['fecha_fin'])
+            ->when($modelo === PedidoCliente::class, fn ($q) => $q->where('estado', '!=', 'cancelado'))
             ->when($f['sucursal_id'] ?? null, fn ($q, $id) => $q->where('sucursal_id', $id))
             ->orderBy('id');
 
@@ -123,13 +125,13 @@ class ReportePdfController extends Controller
         $logo = null;
         $ruta = public_path('Logo.png');
         if (is_file($ruta)) {
-            $logo = 'data:image/png;base64,' . base64_encode(file_get_contents($ruta));
+            $logo = 'data:image/png;base64,'.base64_encode(file_get_contents($ruta));
         }
 
         return [
             'periodo' => $inicio->equalTo($fin)
                 ? $inicio->format('d-m-Y')
-                : $inicio->format('d-m-Y') . ' a ' . $fin->format('d-m-Y'),
+                : $inicio->format('d-m-Y').' a '.$fin->format('d-m-Y'),
             'sucursalNombre' => $f['sucursal']?->nombre,
             'logo' => $logo,
         ];
@@ -142,9 +144,9 @@ class ReportePdfController extends Controller
             $nombre .= "_a_{$f['fecha_fin']}";
         }
         if ($f['sucursal']) {
-            $nombre .= '_' . preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($f['sucursal']->nombre));
+            $nombre .= '_'.preg_replace('/[^A-Za-z0-9]+/', '_', Str::ascii($f['sucursal']->nombre));
         }
 
-        return $nombre . '.pdf';
+        return $nombre.'.pdf';
     }
 }

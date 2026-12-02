@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Auditoria;
 use App\Models\PedidoCliente;
 use App\Models\PedidoNormal;
 use App\Models\Precio;
@@ -9,6 +10,8 @@ use App\Models\Sucursal;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class PedidosTest extends TestCase
@@ -252,7 +255,7 @@ class PedidosTest extends TestCase
 
     public function test_admin_puede_administrar_usuarios_y_el_comando_reinicia_claves(): void
     {
-        $this->actingAs($this->admin)->postJson('/admin/usuarios', [
+        $creacion = $this->actingAs($this->admin)->postJson('/admin/usuarios', [
             'name' => 'Tienda Nueva',
             'email' => 'nueva@mipastel.test',
             'rol' => 'sucursal',
@@ -261,13 +264,110 @@ class PedidosTest extends TestCase
             ->assertJsonPath('usuario.email', 'nueva@mipastel.test')
             ->assertJsonStructure(['usuario' => ['password_temporal']]);
 
+        $claveCreada = $creacion->json('usuario.password_temporal');
         $nuevo = User::where('email', 'nueva@mipastel.test')->firstOrFail();
-        $this->actingAs($this->admin)->postJson("/admin/usuarios/{$nuevo->id}/clave")
+        $this->assertTrue($nuevo->debe_cambiar_clave);
+        $auditoriaCreacion = Auditoria::where('accion', 'crear')->where('recurso_id', $nuevo->id)->firstOrFail();
+        $this->assertStringNotContainsString($claveCreada, json_encode($auditoriaCreacion->datos));
+
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            'id' => 'sesion-usuario-nuevo',
+            'user_id' => $nuevo->id,
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
+        $reseteo = $this->actingAs($this->admin)->postJson("/admin/usuarios/{$nuevo->id}/clave")
             ->assertOk()->assertJsonStructure(['password_temporal']);
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesion-usuario-nuevo']);
+
+        $auditoriaReseteo = Auditoria::where('accion', 'restablecer_clave')->where('recurso_id', $nuevo->id)->firstOrFail();
+        $this->assertStringNotContainsString($reseteo->json('password_temporal'), json_encode($auditoriaReseteo->datos));
 
         $this->artisan('mipastel:clave', ['email' => $nuevo->email, '--password' => 'clave-prueba-123'])
             ->assertSuccessful();
-        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('clave-prueba-123', $nuevo->fresh()->password));
+        $this->assertTrue(Hash::check('clave-prueba-123', $nuevo->fresh()->password));
+    }
+
+    public function test_panel_de_usuarios_muestra_estado_y_controles(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/usuarios')
+            ->assertOk()
+            ->assertSee('Estado')
+            ->assertSee('Activa')
+            ->assertSee('Desactivar')
+            ->assertSee('No puedes desactivar tu propia cuenta');
+    }
+
+    public function test_usuario_inactivo_no_puede_iniciar_sesion_y_admin_no_puede_desactivarse(): void
+    {
+        $inactivo = $this->usuario('inactivo@mipastel.test', 'sucursal', $this->jutiapa);
+        $inactivo->update(['activo' => false]);
+
+        $this->post('/login', ['email' => $inactivo->email, 'password' => 'clave-de-prueba'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($this->admin)->patchJson("/admin/usuarios/{$this->admin->id}/estado", ['activo' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('activo');
+
+        $this->assertTrue($this->admin->fresh()->activo);
+    }
+
+    public function test_el_admin_puede_activar_y_desactivar_usuarios_y_no_desactivar_al_ultimo_admin(): void
+    {
+        $segundoAdmin = $this->usuario('admin2@mipastel.test', 'admin');
+
+        $this->actingAs($this->admin)
+            ->patchJson("/admin/usuarios/{$this->tiendaJutiapa->id}/estado", ['activo' => false])
+            ->assertOk()
+            ->assertJsonPath('activo', false);
+        $this->assertFalse($this->tiendaJutiapa->fresh()->activo);
+
+        $this->actingAs($this->admin)
+            ->patchJson("/admin/usuarios/{$this->tiendaJutiapa->id}/estado", ['activo' => false])
+            ->assertOk()
+            ->assertJsonPath('message', 'La cuenta ya está desactivada.');
+
+        $this->actingAs($this->admin)
+            ->patchJson("/admin/usuarios/{$this->tiendaJutiapa->id}/estado", ['activo' => true])
+            ->assertOk()
+            ->assertJsonPath('activo', true);
+
+        $this->actingAs($this->admin)
+            ->patchJson("/admin/usuarios/{$this->admin->id}/estado", ['activo' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('activo');
+
+        $this->assertTrue($segundoAdmin->fresh()->activo);
+    }
+
+    public function test_restaurar_su_propia_clave_cierra_la_sesion_del_administrador(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson("/admin/usuarios/{$this->admin->id}/clave")
+            ->assertOk()
+            ->assertJsonStructure(['password_temporal']);
+
+        $this->assertGuest();
+        $this->assertTrue($this->admin->fresh()->debe_cambiar_clave);
+    }
+
+    public function test_cuenta_temporal_solo_puede_cambiar_clave_hasta_actualizarla(): void
+    {
+        $temporal = $this->usuario('temporal@mipastel.test', 'sucursal', $this->jutiapa);
+        $temporal->update(['debe_cambiar_clave' => true]);
+
+        $this->actingAs($temporal)->get('/pedidos')->assertRedirect('/mi-clave');
+        $this->actingAs($temporal)->put('/mi-clave', [
+            'current_password' => 'clave-de-prueba',
+            'password' => 'una-clave-nueva-segura',
+            'password_confirmation' => 'una-clave-nueva-segura',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertFalse($temporal->fresh()->debe_cambiar_clave);
+        $this->actingAs($temporal->fresh())->get('/pedidos')->assertOk();
     }
 
     public function test_una_tienda_no_entra_a_las_pantallas_del_administrador(): void

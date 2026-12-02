@@ -89,9 +89,11 @@
         <table class="caja">
           <tr><th colspan="2">ANTICIPOS DE PASTELES</th></tr>
           <tr><th>No. Orden</th><th>Cantidad</th></tr>
-          @for ($n = 0; $n < 8; $n++)
-          @php $a = $anticipos[$n] ?? null; @endphp
-          <tr><td>{{ $a['no_orden'] ?? '' }}&nbsp;</td><td class="dinero">{{ $a ? 'Q '.number_format($a['monto'], 2) : '' }}&nbsp;</td></tr>
+          @foreach ($anticipos as $a)
+          <tr><td>{{ $a['no_orden'] ? '#'.$a['no_orden'] : '' }}&nbsp;</td><td class="dinero">Q {{ number_format($a['monto'], 2) }}&nbsp;</td></tr>
+          @endforeach
+          @for ($n = count($anticipos); $n < 8; $n++)
+          <tr><td>&nbsp;</td><td class="dinero">&nbsp;</td></tr>
           @endfor
           <tr class="subtotal"><td>TOTAL</td><td class="dinero">Q {{ number_format($totalAnticipos, 2) }}</td></tr>
         </table>

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Auditoria;
 use App\Models\Precio;
 use App\Models\Sucursal;
 use App\Models\User;
@@ -41,13 +42,24 @@ class DatabaseSeeder extends Seeder
 
         $clave = config('mipastel.admin_password') ?: Str::password(12, symbols: false);
 
-        User::create([
+        $admin = User::create([
             'name' => 'Administrador',
             'email' => $correo,
             'password' => Hash::make($clave),
             'rol' => 'admin',
             'sucursal_id' => null,
+            'debe_cambiar_clave' => ! config('mipastel.admin_password'),
         ]);
+
+        Auditoria::registrar(
+            'crear',
+            'usuario',
+            $admin->id,
+            ['email' => $admin->email, 'rol' => $admin->rol, 'sucursal_id' => null],
+            null,
+            null,
+            'consola',
+        );
 
         if (! config('mipastel.admin_password')) {
             $this->command?->warn("Administrador creado: {$correo} / {$clave}");

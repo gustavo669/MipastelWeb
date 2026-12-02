@@ -1,6 +1,7 @@
 param(
     [string]$ConnectionUrl = $env:MIPASTEL_MYSQL_PUBLIC_URL,
-    [string]$OutputDirectory = ".\backups"
+    [string]$OutputDirectory = ".\backups",
+    [string]$DestinationDirectory
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,7 +58,19 @@ try {
         throw "mysqldump terminó con error: $errorSalida"
     }
 
-    Write-Output "Respaldo creado: $((Resolve-Path $archivo).Path)"
+    $archivoCompleto = (Resolve-Path $archivo).Path
+    Write-Output "Respaldo creado: $archivoCompleto"
+
+    if (-not [string]::IsNullOrWhiteSpace($DestinationDirectory)) {
+        New-Item -ItemType Directory -Force -Path $DestinationDirectory | Out-Null
+        $destinoCompleto = (Resolve-Path $DestinationDirectory).Path
+        if ([string]::Equals($destinoCompleto, (Split-Path -Parent $archivoCompleto), [StringComparison]::OrdinalIgnoreCase)) {
+            throw "El destino externo debe ser distinto de la carpeta local del respaldo."
+        }
+
+        Copy-Item -LiteralPath $archivoCompleto -Destination $destinoCompleto
+        Write-Output "Copia externa creada: $(Join-Path $destinoCompleto ([System.IO.Path]::GetFileName($archivoCompleto)))"
+    }
 } finally {
     $env:MYSQL_PWD = $temporalPassword
 }

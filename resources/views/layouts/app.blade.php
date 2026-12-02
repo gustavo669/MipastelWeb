@@ -55,6 +55,7 @@
       </ul>
       <div class="d-flex align-items-center gap-2 mt-2 mt-xl-0">
         <span class="chip {{ $esAdmin ? 'd-inline-flex d-xl-none d-xxl-inline-flex' : '' }}">{{ $esAdmin ? 'Administrador' : ($usuario?->sucursal?->nombre ?? 'Sin sucursal') }}</span>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ route('clave.edit') }}">Mi contraseña</a>
         <button id="btnInstalar" class="btn btn-sm btn-outline-primary d-none" type="button"><i class="fa-solid fa-download me-1"></i>Instalar app</button>
         <form method="POST" action="/logout" class="m-0">
           @csrf

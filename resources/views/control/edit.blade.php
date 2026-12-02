@@ -123,13 +123,26 @@
           </div>
         </div>
         <div class="tarjeta mb-0">
-          <h5 class="titulo mb-3">Anticipos de pasteles</h5>
-          <div class="rejilla-formulario" style="max-width: 460px;">
-            @for ($i = 0; $i < 8; $i++)
-            @php $a = $anticipos[$i] ?? null; @endphp
-            <input type="text" class="form-control" name="anticipos[{{ $i }}][no_orden]" placeholder="No. orden" maxlength="50" value="{{ old("anticipos.$i.no_orden", $a->no_orden ?? '') }}">
-            <input type="number" class="form-control" inputmode="decimal" step="0.01" min="0" name="anticipos[{{ $i }}][monto]" placeholder="Q" value="{{ old("anticipos.$i.monto", $a ? $a->monto : '') }}">
-            @endfor
+          <h5 class="titulo mb-1">Anticipos de pedidos del día</h5>
+          <p class="form-text">Se muestran desde el anticipo registrado en cada pedido de cliente.</p>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-2">
+              <thead><tr><th>Orden</th><th>Cliente</th><th>Teléfono</th><th>Estado</th><th class="text-end">Anticipo</th></tr></thead>
+              <tbody>
+                @forelse ($anticipos as $anticipo)
+                <tr>
+                  <td>{{ $anticipo['no_orden'] ? '#'.$anticipo['no_orden'] : '—' }}</td>
+                  <td>{{ $anticipo['cliente'] ?? 'Registro anterior' }}</td>
+                  <td>{{ $anticipo['telefono'] ?? '—' }}</td>
+                  <td>{{ $anticipo['estado'] ? ucfirst($anticipo['estado']) : 'Histórico' }}</td>
+                  <td class="text-end">Q{{ number_format($anticipo['monto'], 2) }}</td>
+                </tr>
+                @empty
+                <tr><td colspan="5" class="text-center text-muted">No hay anticipos registrados en esta fecha.</td></tr>
+                @endforelse
+              </tbody>
+              <tfoot><tr class="fw-bold"><td colspan="4">Total anticipos</td><td class="text-end">Q{{ number_format($totalAnticipos, 2) }}</td></tr></tfoot>
+            </table>
           </div>
         </div>
       </div>

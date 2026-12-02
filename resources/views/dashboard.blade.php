@@ -6,6 +6,10 @@
 @php $u = auth()->user(); $esAdmin = $u->rol === 'admin'; @endphp
 <div class="container pb-5" style="max-width: 1040px;">
 
+  @if (session('ok'))
+  <div class="alert alert-success">{{ session('ok') }}</div>
+  @endif
+
   <div class="tarjeta saludo">
     <h2>¡Hola, {{ $u->name }}!</h2>
     <p class="text-muted mb-0">

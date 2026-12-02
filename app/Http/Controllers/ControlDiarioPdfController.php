@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AnticipoPastel;
 use App\Models\ControlInventario;
 use App\Models\GastoDiario;
 use App\Models\Producto;
@@ -10,6 +9,7 @@ use App\Models\Sucursal;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use App\Support\AnticiposControlDiario;
 use ZipArchive;
 
 class ControlDiarioPdfController extends Controller
@@ -89,10 +89,7 @@ class ControlDiarioPdfController extends Controller
 
         $gastos = GastoDiario::firstOrNew(['sucursal_id' => $sucursal->id, 'fecha' => $fecha]);
 
-        $anticipos = AnticipoPastel::where('sucursal_id', $sucursal->id)
-            ->where('fecha', $fecha)->orderBy('id')->get()
-            ->map(fn ($a) => ['no_orden' => $a->no_orden, 'monto' => (float) $a->monto])
-            ->all();
+        $anticipos = AnticiposControlDiario::para($sucursal->id, $fecha);
 
         // Tabla 1 = pasteles, tabla 2 = otros productos (igual que la hoja física)
         $definiciones = [

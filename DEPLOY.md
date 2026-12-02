@@ -193,22 +193,54 @@ Railway antes de cargar datos reales:
 1. En el servicio MySQL de Railway, activa los respaldos automáticos disponibles para el servicio y comprueba su
    frecuencia, retención y fecha de vencimiento desde el panel. Haz una restauración de prueba antes del lanzamiento;
    una copia que nunca se probó no es suficiente.
-2. Activa el acceso TCP público de MySQL desde Networking y guarda su URL de conexión de forma privada. Una vez por
-   semana, desde una PC con `mysqldump` instalado, configura `$env:MIPASTEL_MYSQL_PUBLIC_URL` con esa URL y ejecuta:
+2. Activa el acceso TCP público de MySQL desde Networking y guarda su URL de conexión de forma privada. En Windows,
+   instala el cliente MySQL (incluye `mysqldump`) y configura `MIPASTEL_MYSQL_PUBLIC_URL` como variable de entorno
+   del usuario desde **Configuración avanzada del sistema → Variables de entorno**. No guardes la URL en el
+   Programador de tareas ni en el repositorio. Para una prueba manual de una sola vez, puedes asignarla solo a la
+   sesión actual de PowerShell:
 
    ```powershell
+   $env:MIPASTEL_MYSQL_PUBLIC_URL = 'mysql://usuario:contraseña@host:puerto/base_de_datos'
    .\scripts\backup-mysql.ps1
    ```
 
-   El archivo `backups\mipastel_AAAAMMDD_HHMMSS.sql` queda en la PC local y está excluido de Git. Guárdalo también
-   en un lugar cifrado separado del equipo. No pegues la URL ni la contraseña en el repositorio, issues o chats.
-3. Las fotos no están dentro de MySQL. Descarga o copia también el volumen
+   El archivo `backups\mipastel_AAAAMMDD_HHMMSS.sql` queda en la PC local y está excluido de Git.
+3. Configura una carpeta cifrada y sincronizada fuera del equipo (por ejemplo, una carpeta de OneDrive/Dropbox de
+   una cuenta protegida con MFA). Registra la tarea semanal —por defecto, cada domingo a las 08:00— desde PowerShell:
+
+   ```powershell
+   .\scripts\register-weekly-backup-task.ps1 -DestinationDirectory "C:\Users\TU_USUARIO\OneDrive\Respaldos MiPastel"
+   ```
+
+   La tarea se ejecuta con tu usuario actual y requiere que hayas iniciado sesión en Windows. En el Programador de
+   tareas, ejecútala una vez manualmente y confirma que **Last Run Result** sea `0x0`, que aparezcan el `.sql` local
+   y la copia en la carpeta sincronizada, y que el servicio de nube termine de subirla. Comprueba el resultado cada
+   semana; una copia que solo está en el mismo disco no es externa.
+4. Prueba una restauración en una instancia MySQL desechable, nunca sobre producción. Crea una base vacía, restaura
+   un dump de muestra y confirma que contiene tablas y filas:
+
+   ```powershell
+   $env:MYSQL_PWD = 'CONTRASEÑA_DE_LA_INSTANCIA_DESECHABLE'
+   try {
+       mysql --host=127.0.0.1 --user=root -e "CREATE DATABASE mipastel_restore CHARACTER SET utf8mb4"
+       & $env:ComSpec /c 'mysql --host=127.0.0.1 --user=root --database=mipastel_restore < "C:\ruta\backups\mipastel_AAAAMMDD_HHMMSS.sql"'
+       if ($LASTEXITCODE -ne 0) { throw "Falló la restauración de prueba." }
+       mysql --host=127.0.0.1 --user=root --database=mipastel_restore -e "SHOW TABLES"
+   } finally {
+       Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+   }
+   ```
+
+   Anota fecha y resultado de la restauración. Repite esta prueba periódicamente.
+5. Las fotos no están dentro de MySQL. Descarga o copia también el volumen
    `/var/www/html/storage/app/public` semanalmente y conserva esa copia junto con el dump, o usa una política de
    respaldos de volúmenes separada.
-4. Anota responsable y fecha de cada copia, y prueba periódicamente restaurar tanto la base como las fotos.
+6. Anota responsable y fecha de cada copia, y prueba periódicamente restaurar tanto la base como las fotos.
 
-La configuración de Railway no se puede aplicar desde este repositorio: debe activarla la persona con acceso al
-proyecto y confirmar que el plan del servicio incluye respaldos y restauración.
+El script automatiza el dump y su copia a la carpeta sincronizada, pero no puede habilitar los respaldos propios de
+Railway ni copiar el volumen de fotos. La persona con acceso al proyecto debe activar los respaldos MySQL en el
+panel, confirmar frecuencia/retención y probar la restauración ofrecida por Railway antes del lanzamiento.
+Los archivos `.sql` incluyen teléfonos y otros datos personales: cifra y limita el acceso a las copias.
 
 ### Mantenimiento
 

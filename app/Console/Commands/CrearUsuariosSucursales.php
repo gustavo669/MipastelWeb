@@ -2,11 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Auditoria;
 use App\Models\Sucursal;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use App\Support\InvalidarSesionesUsuario;
 
 class CrearUsuariosSucursales extends Command
 {
@@ -26,16 +28,28 @@ class CrearUsuariosSucursales extends Command
                 continue;
             }
 
-            $clave = Str::password(10, symbols: false);
+            $existia = User::where('email', $correo)->exists();
+            $clave = Str::password(16, symbols: false);
 
-            User::updateOrCreate(
+            $usuario = User::updateOrCreate(
                 ['email' => $correo],
                 [
                     'name' => 'Tienda ' . $sucursal->nombre,
                     'password' => Hash::make($clave),
                     'rol' => 'sucursal',
                     'sucursal_id' => $sucursal->id,
+                    'debe_cambiar_clave' => true,
                 ]
+            );
+            InvalidarSesionesUsuario::invalidar($usuario);
+            Auditoria::registrar(
+                $existia ? 'restablecer_clave' : 'crear',
+                'usuario',
+                $usuario->id,
+                ['email' => $usuario->email, 'rol' => $usuario->rol, 'clave_temporal' => true],
+                $usuario->sucursal_id,
+                null,
+                'consola',
             );
 
             $filas[] = [$sucursal->nombre, $correo, $clave];

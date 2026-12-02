@@ -19,6 +19,7 @@ return [
     'date' => ':Attribute no es una fecha válida.',
     'date_format' => ':Attribute no tiene el formato :format.',
     'email' => ':Attribute debe ser un correo válido.',
+    'different' => ':Attribute debe ser diferente de :other.',
     'exists' => ':Attribute seleccionado no es válido.',
     'file' => ':Attribute debe ser un archivo.',
     'filled' => ':Attribute no puede estar vacío.',
@@ -111,5 +112,7 @@ return [
         'sucursal_id' => 'la sucursal',
         'email' => 'el correo',
         'password' => 'la contraseña',
+        'password_confirmation' => 'la confirmación de la contraseña',
+        'current_password' => 'la contraseña actual',
     ],
 ];

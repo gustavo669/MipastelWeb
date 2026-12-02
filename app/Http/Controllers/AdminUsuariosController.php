@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Auditoria;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Support\InvalidarSesionesUsuario;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminUsuariosController extends Controller
 {
@@ -32,7 +37,17 @@ class AdminUsuariosController extends Controller
         }
 
         $password = Str::password(16, symbols: false);
-        $usuario = User::create($datos + ['password' => $password]);
+        $usuario = User::create($datos + [
+            'password' => $password,
+            'activo' => true,
+            'debe_cambiar_clave' => true,
+        ]);
+
+        Auditoria::registrar('crear', 'usuario', $usuario->id, [
+            'email' => $usuario->email,
+            'rol' => $usuario->rol,
+            'sucursal_id' => $usuario->sucursal_id,
+        ], $usuario->sucursal_id);
 
         return response()->json([
             'success' => true,
@@ -48,16 +63,85 @@ class AdminUsuariosController extends Controller
         ], 201);
     }
 
-    public function resetear(User $usuario)
+    public function resetear(Request $request, User $usuario)
     {
         $password = Str::password(16, symbols: false);
         $usuario->password = $password;
+        $usuario->debe_cambiar_clave = true;
         $usuario->save();
+        InvalidarSesionesUsuario::invalidar($usuario);
+
+        Auditoria::registrar('restablecer_clave', 'usuario', $usuario->id, [
+            'email' => $usuario->email,
+            'clave_temporal' => true,
+        ], $usuario->sucursal_id);
+
+        $sesionCerrada = $request->user()->is($usuario);
+        if ($sesionCerrada) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return response()->json([
             'success' => true,
             'message' => "Contraseña restablecida para {$usuario->email}.",
             'password_temporal' => $password,
+            'sesion_cerrada' => $sesionCerrada,
         ]);
+    }
+
+    public function cambiarEstado(Request $request, User $usuario)
+    {
+        $datos = $request->validate(['activo' => ['required', 'boolean']]);
+        $activo = (bool) $datos['activo'];
+        $usuarioId = $usuario->id;
+
+        return DB::transaction(function () use ($request, $usuarioId, $activo) {
+            $usuario = User::findOrFail($usuarioId);
+
+            if (! $activo && $usuario->id === $request->user()->id) {
+                throw ValidationException::withMessages(['activo' => 'No puedes desactivar tu propia cuenta.']);
+            }
+
+            if (! $activo && $usuario->rol === 'admin') {
+                $administradoresActivos = User::where('rol', 'admin')
+                    ->where('activo', true)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get(['id']);
+
+                if ($administradoresActivos->contains('id', $usuarioId) && $administradoresActivos->count() <= 1) {
+                    throw ValidationException::withMessages(['activo' => 'Debe quedar al menos un administrador activo.']);
+                }
+            }
+
+            $usuario = User::whereKey($usuarioId)->lockForUpdate()->firstOrFail();
+
+            if ($usuario->activo === $activo) {
+                return response()->json([
+                    'success' => true,
+                    'activo' => $activo,
+                    'message' => $activo ? 'La cuenta ya está activa.' : 'La cuenta ya está desactivada.',
+                ]);
+            }
+
+            $usuario->activo = $activo;
+            $usuario->save();
+            if (! $activo) {
+                InvalidarSesionesUsuario::invalidar($usuario);
+            }
+
+            Auditoria::registrar($activo ? 'activar' : 'desactivar', 'usuario', $usuario->id, [
+                'email' => $usuario->email,
+                'activo' => $activo,
+            ], $usuario->sucursal_id);
+
+            return response()->json([
+                'success' => true,
+                'activo' => $activo,
+                'message' => $activo ? 'Cuenta activada.' : 'Cuenta desactivada.',
+            ]);
+        });
     }
 }

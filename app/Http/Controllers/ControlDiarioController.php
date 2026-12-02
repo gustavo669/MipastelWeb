@@ -9,6 +9,7 @@ use App\Models\GastoDiario;
 use App\Models\Producto;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Support\AnticiposControlDiario;
 use App\Support\ControlDiarioCambios;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ class ControlDiarioController extends Controller
 
         if ($user->rol === 'admin') {
             $id = $request->input('sucursal_id') ?: Sucursal::orderBy('nombre')->value('id');
+
             return Sucursal::findOrFail($id);
         }
 
@@ -65,8 +67,7 @@ class ControlDiarioController extends Controller
 
         $gastos = GastoDiario::firstOrNew(['sucursal_id' => $sucursal->id, 'fecha' => $fecha]);
 
-        $anticipos = AnticipoPastel::where('sucursal_id', $sucursal->id)
-            ->where('fecha', $fecha)->orderBy('id')->get()->values();
+        $anticipos = AnticiposControlDiario::para($sucursal->id, $fecha);
 
         // Quién guardó por última vez la hoja de ese día
         $ultima = ControlInventario::where('sucursal_id', $sucursal->id)
@@ -87,6 +88,7 @@ class ControlDiarioController extends Controller
             'anterior' => $anterior,
             'gastos' => $gastos,
             'anticipos' => $anticipos,
+            'totalAnticipos' => array_sum(array_column($anticipos, 'monto')),
         ]);
     }
 
@@ -122,15 +124,13 @@ class ControlDiarioController extends Controller
         $reglasFecha = ['required', 'date', 'before_or_equal:today'];
         if ($request->user()->rol !== 'admin') {
             $dias = (int) config('mipastel.control_dias_atras', 7);
-            $reglasFecha[] = 'after_or_equal:' . now()->subDays($dias)->toDateString();
+            $reglasFecha[] = 'after_or_equal:'.now()->subDays($dias)->toDateString();
         }
 
         $request->validate([
             'fecha' => $reglasFecha,
             'conteos.*.*' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'gastos.*' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
-            'anticipos.*.no_orden' => ['nullable', 'string', 'max:50'],
-            'anticipos.*.monto' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
         ]);
 
         $this->validarInventarioCoherente($request);
@@ -149,9 +149,9 @@ class ControlDiarioController extends Controller
 
         $conteosNuevos = [];
         $gastosNuevos = [];
-        $anticiposNuevos = [];
+        $anticiposNuevos = $anticiposAntes;
 
-        DB::transaction(function () use ($request, $sucursal, $fecha, $ahora, $conteosAntes, &$conteosNuevos, &$gastosNuevos, &$anticiposNuevos) {
+        DB::transaction(function () use ($request, $sucursal, $fecha, $ahora, $conteosAntes, &$conteosNuevos, &$gastosNuevos) {
             // 1) Conteos de todos los productos del catálogo
             $filas = [];
             foreach (Producto::where('activo', true)->pluck('id') as $productoId) {
@@ -192,23 +192,6 @@ class ControlDiarioController extends Controller
                 ['sucursal_id' => $sucursal->id, 'fecha' => $fecha],
                 $valores
             );
-
-            // 3) Anticipos: se reemplazan los del día
-            AnticipoPastel::where('sucursal_id', $sucursal->id)->where('fecha', $fecha)->delete();
-            foreach ($request->input('anticipos', []) as $anticipo) {
-                $noOrden = trim((string) ($anticipo['no_orden'] ?? ''));
-                $monto = (float) ($anticipo['monto'] ?? 0);
-
-                if ($noOrden !== '' || $monto > 0) {
-                    $anticiposNuevos[] = ['no_orden' => $noOrden, 'monto' => $monto];
-                    AnticipoPastel::create([
-                        'sucursal_id' => $sucursal->id,
-                        'fecha' => $fecha,
-                        'no_orden' => $noOrden !== '' ? $noOrden : null,
-                        'monto' => $monto,
-                    ]);
-                }
-            }
         });
 
         // Historial: quién guardó, cuándo y qué cambió (se registra siempre, aunque no haya cambios)

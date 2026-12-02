@@ -45,7 +45,7 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
-        if (Auth::attempt($credenciales)) {
+        if (Auth::attempt($credenciales + ['activo' => true])) {
             RateLimiter::clear($clave);
             $request->session()->regenerate();
 
