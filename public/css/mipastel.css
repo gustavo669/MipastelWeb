@@ -154,8 +154,15 @@ main > .container.contenedor-compacto {
 .navbar-glass .nav-link:hover { background: rgba(255, 255, 255, 0.75); box-shadow: 0 3px 10px rgba(92, 29, 130, 0.12); text-decoration: none; }
 .navbar-glass a.btn:hover, .navbar-glass a.btn:focus, .navbar-glass a.btn:active { text-decoration: none; }
 .navbar-glass .nav-link.active { background: var(--degradado-morado); color: #fff; box-shadow: 0 4px 12px rgba(92, 29, 130, 0.32); }
+.navbar-toggler,
+.navbar-toggler:hover,
+.navbar-toggler:focus,
+.navbar-toggler:active,
+.navbar-toggler:focus-visible {
+  box-shadow: none !important;
+}
 .navbar-toggler { border: 1px solid var(--border-pink); border-radius: 12px; background: rgba(255, 255, 255, 0.6); min-height: 44px; padding: 0.45rem 0.75rem; }
-.navbar-toggler:focus { box-shadow: 0 0 0 0.2rem rgba(92, 29, 130, 0.25); }
+.navbar-toggler:focus { box-shadow: none !important; }
 
 .chip {
   display: inline-flex;
