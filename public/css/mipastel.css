@@ -15,7 +15,9 @@
   --text-dark: #2b1b3a;
   --text-muted: #6c5a7a;
   --success-green: #48c774;
+  --success-green-dark: #2e8b57;
   --danger-red: #ce4f82;
+  --danger-pink-dark: #b33d70;
 
   --cristal: rgba(255, 255, 255, 0.52);
   --cristal-fuerte: rgba(255, 255, 255, 0.80);
@@ -68,9 +70,21 @@ body::before {
 h1, h2, h3, h4, h5, h6 { color: var(--primary-purple); font-weight: 700; letter-spacing: -0.3px; }
 .titulo { color: var(--primary-purple); }
 .text-primary { color: var(--primary-purple) !important; }
-.text-success { color: #2e8b57 !important; }
+.text-success { color: var(--success-green-dark) !important; }
 a { text-decoration: none; }
 a:hover { text-decoration: underline; }
+
+main > .container,
+main > .container-fluid {
+  width: 100% !important;
+  max-width: none !important;
+  padding-inline: clamp(0.75rem, 2vw, 1.5rem) !important;
+}
+main > .container.contenedor-compacto {
+  max-width: 620px !important;
+}
+.pagina-productos { max-width: 1000px !important; }
+.pagina-precios { max-width: 900px !important; }
 
 /* ---------- Superficies de cristal ---------- */
 .glass,
@@ -189,9 +203,9 @@ a:hover { text-decoration: underline; }
 .btn-outline-primary:hover, .btn-outline-primary:active, .btn-outline-primary.active { background: var(--degradado-morado); border-color: transparent; color: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(92, 29, 130, 0.30); }
 .btn-outline-secondary { color: var(--text-muted); border-color: rgba(108, 90, 122, 0.40); }
 .btn-outline-secondary:hover, .btn-outline-secondary:active { background: rgba(108, 90, 122, 0.88); border-color: transparent; color: #fff; transform: translateY(-1px); }
-.btn-outline-success { color: #2e8b57; border-color: rgba(46, 139, 87, 0.55); }
+.btn-outline-success { color: var(--success-green-dark); border-color: rgba(46, 139, 87, 0.55); }
 .btn-outline-success:hover, .btn-outline-success:active { background: var(--degradado-verde); border-color: transparent; color: #fff; transform: translateY(-1px); }
-.btn-outline-danger { color: #b33d70; border-color: rgba(206, 79, 130, 0.55); }
+.btn-outline-danger { color: var(--danger-pink-dark); border-color: rgba(206, 79, 130, 0.55); }
 .btn-outline-danger:hover, .btn-outline-danger:active { background: var(--degradado-rosa); border-color: transparent; color: #fff; transform: translateY(-1px); }
 
 /* ---------- Formularios ---------- */
@@ -280,6 +294,17 @@ input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity
   font-size: 0.8rem;
   text-transform: none;
 }
+.tabla-productos {
+  font-size: 0.92rem;
+}
+.tabla-productos > thead > tr > th {
+  font-size: 0.82rem;
+}
+.tabla-productos > tbody > tr > td {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+  font-size: 0.92rem;
+}
 .table > thead > tr > th:first-child { border-top-left-radius: 14px; }
 .table > thead > tr > th:last-child { border-top-right-radius: 14px; }
 .table > tbody > tr:hover > * { box-shadow: inset 0 0 0 9999px var(--bs-table-hover-bg); }
@@ -306,15 +331,16 @@ tr.sin-captura > * { --bs-table-bg-type: rgba(233, 175, 201, 0.22) !important; }
 .recorte { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .detalle { font-size: 0.85rem; }
 .detalle summary { cursor: pointer; color: var(--primary-purple); font-weight: 600; }
-.antes { color: #c2185b; text-decoration: line-through; }
-.despues { color: #2e8b57; font-weight: 600; }
+.antes { color: var(--danger-pink-dark); text-decoration: line-through; }
+.despues { color: var(--success-green-dark); font-weight: 600; }
 
 /* ---------- Insignias ---------- */
 .badge { border-radius: 20px; padding: 0.45em 0.85em; font-weight: 600; letter-spacing: 0.2px; }
-.badge.bg-primary { background-image: linear-gradient(135deg, var(--primary-purple) 0%, var(--dark-purple) 100%); }
-.badge.bg-success { background-image: var(--degradado-verde); }
-.badge.bg-danger { background-image: var(--degradado-rosa); }
-.badge.bg-warning { color: #5a3b00 !important; }
+.badge.bg-primary { background-color: var(--primary-purple) !important; background-image: linear-gradient(135deg, var(--primary-purple) 0%, var(--dark-purple) 100%); color: #fff !important; }
+.badge.bg-success { background-color: var(--success-green-dark) !important; background-image: var(--degradado-verde); color: #fff !important; }
+.badge.bg-danger { background-color: var(--danger-red) !important; background-image: var(--degradado-rosa); color: #fff !important; }
+.badge.bg-warning { background-color: var(--bs-warning) !important; background-image: none; color: #5a3b00 !important; }
+.badge.bg-secondary { background-color: var(--bs-secondary) !important; background-image: none; color: #fff !important; }
 .badge.bg-info { color: #4a1d5e !important; }
 .badge.bg-light { background-color: rgba(255, 255, 255, 0.8) !important; border-color: var(--border-pink) !important; }
 
@@ -326,8 +352,8 @@ tr.sin-captura > * { --bs-table-bg-type: rgba(233, 175, 201, 0.22) !important; }
 /* ---------- Alertas y avisos ---------- */
 .alert { border-radius: 14px; border: 1px solid var(--cristal-borde); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .alert-info { background: rgba(255, 248, 252, 0.88); border-color: rgba(151, 80, 181, 0.42); color: var(--dark-purple); }
-.alert-success { background: rgba(72, 199, 116, 0.18); border-color: rgba(72, 199, 116, 0.5); color: #1f6b43; }
-.alert-danger { background: rgba(233, 175, 201, 0.20); border-color: rgba(206, 79, 130, 0.42); color: #8d2856; }
+.alert-success { background: rgba(72, 199, 116, 0.18); border-color: rgba(72, 199, 116, 0.5); color: var(--success-green-dark); }
+.alert-danger { background: rgba(233, 175, 201, 0.20); border-color: rgba(206, 79, 130, 0.42); color: var(--danger-pink-dark); }
 
 /* ---------- Ventanas (modales) ---------- */
 .modal-content {
@@ -452,60 +478,9 @@ tr.sin-captura > * { --bs-table-bg-type: rgba(233, 175, 201, 0.22) !important; }
 }
 .tabla-anticipos { background: rgba(255, 255, 255, 0.55); }
 .tabla-anticipos table { min-width: 520px; }
-.tabla-anticipos .table > tbody > tr > td,
-.tabla-anticipos .table > thead > tr > th { padding: 0.55rem 0.65rem; }
 .tabla-anticipos .anticipo-orden {
   color: var(--primary-purple);
   font-weight: 800;
-  white-space: nowrap;
-}
-.tabla-anticipos .anticipo-cliente {
-  display: block;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-dark);
-  font-weight: 700;
-}
-.anticipo-telefono-movil { display: none; }
-.tabla-anticipos .anticipo-estado {
-  display: inline-block;
-  padding: 0.18rem 0.48rem;
-  border-radius: 999px;
-  background: rgba(92, 29, 130, 0.09);
-  color: var(--dark-purple);
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.tabla-anticipos .anticipo-monto {
-  display: inline-block;
-  min-width: 78px;
-  padding: 0.28rem 0.5rem;
-  border-radius: 10px;
-  background: rgba(46, 143, 95, 0.10);
-  color: #247348;
-  font-weight: 800;
-  white-space: nowrap;
-}
-.tabla-anticipos tfoot tr > * {
-  background: rgba(233, 175, 201, 0.18);
-  border-top: 2px solid var(--border-pink) !important;
-  border-bottom: 0 !important;
-  padding-top: 0.7rem !important;
-  padding-bottom: 0.7rem !important;
-}
-.tabla-anticipos .total-anticipo-etiqueta {
-  color: var(--dark-purple);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.tabla-anticipos .total-anticipo-monto {
-  color: var(--dark-purple);
-  font-size: 1.02rem;
-  font-weight: 900;
   white-space: nowrap;
 }
 
@@ -589,21 +564,5 @@ hr { border-color: var(--border-pink); opacity: 1; }
   .login-card { padding: 1.6rem 1.1rem; }
   .login-logo img { width: min(100%, 320px); }
   .table-responsive { border-radius: 12px; }
-  .tabla-anticipos table { min-width: 100%; }
-  .tabla-anticipos .col-telefono { display: none; }
-  .tabla-anticipos .table > tbody > tr > td,
-  .tabla-anticipos .table > thead > tr > th { padding: 0.48rem 0.38rem; }
-  .tabla-anticipos .anticipo-cliente { max-width: 105px; }
-  .anticipo-telefono-movil {
-    display: block;
-    color: #777;
-    font-size: 0.72rem;
-    margin-top: 0.12rem;
-  }
-  .tabla-anticipos .anticipo-estado {
-    max-width: 72px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .tabla-anticipos .anticipo-monto { min-width: 68px; }
+  .tabla-anticipos table { min-width: 520px; }
 }

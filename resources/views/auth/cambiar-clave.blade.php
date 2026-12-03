@@ -3,7 +3,7 @@
 @section('titulo', 'Cambiar mi contraseña')
 
 @section('contenido')
-<div class="container pb-5" style="max-width: 620px;">
+<div class="container contenedor-compacto pb-5">
   <div class="tarjeta">
     <h4 class="titulo mb-2">Cambiar mi contraseña</h4>
     @if (session('aviso'))

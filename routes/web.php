@@ -55,7 +55,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     // Solo administrador
     Route::middleware('rol:admin')->group(function () {
         Route::get('/productos', fn () => view('productos.index', [
-            'productos' => Producto::orderBy('numero_orden')->get(),
+            'productos' => Producto::where('activo', true)->orderBy('numero_orden')->get(),
         ]))->name('productos');
 
         Route::prefix('admin')->group(function () {
@@ -94,6 +94,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
             Route::put('/precios', [AdminPrecioController::class, 'actualizar']);
             Route::post('/precios', [AdminPrecioController::class, 'store']);
             Route::delete('/precios/{precio}', [AdminPrecioController::class, 'destroy']);
+            Route::delete('/productos/{producto}', [AdminPrecioController::class, 'destruirProducto']);
         });
     });
 });

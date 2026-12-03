@@ -181,6 +181,13 @@ function filaNormal(p) {
     '<td class="text-center text-nowrap">' + botones(p, 'n') + '</td></tr>';
 }
 
+function badgeEstadoPedido(estado) {
+  const valor = estado || 'pendiente';
+  const clases = { pendiente: 'bg-warning text-dark', entregado: 'bg-success', cancelado: 'bg-secondary' };
+  const clase = clases[valor] || 'bg-secondary';
+  return '<span class="badge ' + clase + '">' + esc(valor.charAt(0).toUpperCase() + valor.slice(1)) + '</span>';
+}
+
 function filaCliente(p) {
   const imagen = p.imagen
     ? '<a href="' + esc(p.imagen) + '" target="_blank" rel="noopener"><img class="miniatura" src="' + esc(p.imagen) + '" alt="Foto del pedido"></a>'
@@ -192,7 +199,7 @@ function filaCliente(p) {
     '<td class="text-center">' + esc(p.fecha || '') + '</td><td class="text-center">' + esc(p.fecha_entrega || '') + '</td>' +
     '<td>' + celdaTexto(p.nombre_cliente) + '</td><td>' + celdaTexto(p.telefono_cliente) + '</td>' +
     '<td class="text-end">' + dinero(p.anticipo) + '</td><td class="text-end">' + dinero(p.saldo) + '</td>' +
-    '<td class="text-center">' + esc(p.estado || 'pendiente') + '</td><td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
+    '<td class="text-center">' + badgeEstadoPedido(p.estado) + '</td><td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
     '<td class="text-center">' + imagen + '</td><td class="text-center text-nowrap">' + botones(p, 'c') + '</td></tr>';
 }
 

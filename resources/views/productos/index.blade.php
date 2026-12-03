@@ -3,10 +3,10 @@
 @section('titulo', 'Productos')
 
 @section('contenido')
-<div class="container pb-5" style="max-width: 860px;">
+<div class="container pagina-productos pb-5" style="max-width: 1000px;">
   <div class="tarjeta">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-      <h4 class="mb-0">Productos <span class="badge bg-primary">{{ $productos->count() }}</span></h4>
+      <h4 class="mb-0">Productos <span class="badge bg-primary" id="contadorProductos">{{ $productos->count() }}</span></h4>
       <input type="search" class="form-control" id="buscar" placeholder="Buscar producto..." style="max-width: 250px;">
     </div>
     <div class="table-responsive">
@@ -30,11 +30,18 @@
 
 @push('scripts')
 <script>
-document.getElementById('buscar').addEventListener('input', (ev) => {
+const buscar = document.getElementById('buscar');
+const contador = document.getElementById('contadorProductos');
+
+buscar.addEventListener('input', (ev) => {
   const texto = ev.target.value.trim().toLowerCase();
+  let visibles = 0;
   document.querySelectorAll('#tabla tbody tr').forEach((fila) => {
-    fila.style.display = !texto || fila.textContent.toLowerCase().includes(texto) ? '' : 'none';
+    const coincide = !texto || fila.textContent.toLowerCase().includes(texto);
+    fila.style.display = coincide ? '' : 'none';
+    if (coincide) visibles++;
   });
+  contador.textContent = visibles;
 });
 </script>
 @endpush

@@ -19,7 +19,7 @@
     <a class="navbar-brand" href="/dashboard">
       <img class="navbar-logo" src="/Logo.png" alt="Mi Pastel">
     </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal" aria-controls="menuPrincipal" aria-expanded="false" aria-label="Abrir menú">
+    <button class="navbar-toggler btn btn-sm btn-outline-success" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal" aria-controls="menuPrincipal" aria-expanded="false" aria-label="Abrir menú">
       Menú
     </button>
     <div class="collapse navbar-collapse" id="menuPrincipal">
