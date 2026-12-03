@@ -55,7 +55,7 @@
 
   <div class="tarjeta">
     <div class="d-flex justify-content-between align-items-center mb-2 auditoria-cabecera">
-      <h5 class="titulo mb-0">Historial <span class="badge bg-light text-primary" id="total">0</span></h5>
+      <h5 class="titulo mb-0">Historial <span class="badge bg-primary" id="total">0</span></h5>
       <div class="d-flex align-items-center gap-2 auditoria-paginacion">
         <button type="button" class="btn btn-sm btn-outline-secondary btn-paginacion-auditoria" id="btnAnterior" aria-label="Anterior" title="Anterior" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
         <span class="small text-muted" id="infoPagina">Página 1 de 1</span>

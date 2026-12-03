@@ -206,6 +206,9 @@ formControl.addEventListener('submit', async (evento) => {
   try {
     respuesta = await fetch(formControl.action, {
       method: 'POST',
+      // "manual": no seguimos la redirección del servidor. Si la siguiera el fetch, esa segunda petición
+      // consumiría el mensaje "Control diario guardado." y, al recargar, la persona no vería ninguna confirmación.
+      redirect: 'manual',
       headers: {
         'Accept': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -222,7 +225,8 @@ formControl.addEventListener('submit', async (evento) => {
     window.location.assign('/login?sesion_vencida=1');
     return;
   }
-  if (respuesta.redirected && respuesta.ok) {
+  // Redirección del servidor tras guardar (opaqueredirect): recargamos y ahí aparece el mensaje verde
+  if (respuesta.type === 'opaqueredirect') {
     window.location.reload();
     return;
   }
