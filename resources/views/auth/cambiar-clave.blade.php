@@ -12,7 +12,6 @@
     @if ($errors->any())
     <div class="alert alert-danger">{{ $errors->first() }}</div>
     @endif
-    <p class="text-muted">Usa una contraseña personal de al menos 12 caracteres.</p>
     <form method="POST" action="{{ route('clave.update') }}">
       @csrf
       @method('PUT')

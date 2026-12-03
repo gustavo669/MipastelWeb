@@ -34,7 +34,7 @@
     <div class="col-sm-6 col-lg-4"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control diario</h5><p>Inventario, gastos y anticipos por sucursal.</p></a></div>
     @else
     <div class="col-sm-6"><a class="tile" href="/pedidos"><span class="tile-icon"><i class="fa-solid fa-cake-candles"></i></span><h5>Pedidos</h5><p>Registra pedidos de tienda y de clientes, y revisa los de hoy.</p></a></div>
-    <div class="col-sm-6"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control Diario</h5><p>Captura el inventario, los gastos y los anticipos del día.</p></a></div>
+    <div class="col-sm-6"><a class="tile" href="/control-diario"><span class="tile-icon"><i class="fa-solid fa-calculator"></i></span><h5>Control diario</h5><p>Captura el inventario, los gastos y los anticipos del día.</p></a></div>
     @endif
   </div>
 </div>

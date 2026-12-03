@@ -440,6 +440,75 @@ tr.sin-captura > * { --bs-table-bg-type: rgba(233, 175, 201, 0.22) !important; }
 .tabla-control input[type="number"] { width: 64px; padding: 0.3rem 0.2rem; text-align: center; border-radius: 10px; }
 .rejilla-formulario { display: grid; grid-template-columns: 1fr 120px; gap: 0.5rem 0.7rem; align-items: center; max-width: 380px; }
 
+.anticipo-contador {
+  flex: 0 0 auto;
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(151, 80, 181, 0.12);
+  color: var(--dark-purple);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tabla-anticipos { background: rgba(255, 255, 255, 0.55); }
+.tabla-anticipos table { min-width: 520px; }
+.tabla-anticipos .table > tbody > tr > td,
+.tabla-anticipos .table > thead > tr > th { padding: 0.55rem 0.65rem; }
+.tabla-anticipos .anticipo-orden {
+  color: var(--primary-purple);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tabla-anticipos .anticipo-cliente {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dark);
+  font-weight: 700;
+}
+.anticipo-telefono-movil { display: none; }
+.tabla-anticipos .anticipo-estado {
+  display: inline-block;
+  padding: 0.18rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(92, 29, 130, 0.09);
+  color: var(--dark-purple);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tabla-anticipos .anticipo-monto {
+  display: inline-block;
+  min-width: 78px;
+  padding: 0.28rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(46, 143, 95, 0.10);
+  color: #247348;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.tabla-anticipos tfoot tr > * {
+  background: rgba(233, 175, 201, 0.18);
+  border-top: 2px solid var(--border-pink) !important;
+  border-bottom: 0 !important;
+  padding-top: 0.7rem !important;
+  padding-bottom: 0.7rem !important;
+}
+.tabla-anticipos .total-anticipo-etiqueta {
+  color: var(--dark-purple);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.tabla-anticipos .total-anticipo-monto {
+  color: var(--dark-purple);
+  font-size: 1.02rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
 /* ---------- Detalles ---------- */
 ::selection { background: rgba(118, 37, 166, 0.22); }
 hr { border-color: var(--border-pink); opacity: 1; }
@@ -520,4 +589,21 @@ hr { border-color: var(--border-pink); opacity: 1; }
   .login-card { padding: 1.6rem 1.1rem; }
   .login-logo img { width: min(100%, 320px); }
   .table-responsive { border-radius: 12px; }
+  .tabla-anticipos table { min-width: 100%; }
+  .tabla-anticipos .col-telefono { display: none; }
+  .tabla-anticipos .table > tbody > tr > td,
+  .tabla-anticipos .table > thead > tr > th { padding: 0.48rem 0.38rem; }
+  .tabla-anticipos .anticipo-cliente { max-width: 105px; }
+  .anticipo-telefono-movil {
+    display: block;
+    color: #777;
+    font-size: 0.72rem;
+    margin-top: 0.12rem;
+  }
+  .tabla-anticipos .anticipo-estado {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tabla-anticipos .anticipo-monto { min-width: 68px; }
 }

@@ -6,7 +6,6 @@
 <div class="container pb-5" style="max-width: 1000px;">
   <div class="tarjeta">
     <h4 class="titulo mb-2">Contraseñas</h4>
-    <p class="text-muted mb-0">Escribe una nueva contraseña para cualquier cuenta. Debe tener al menos 12 caracteres.</p>
   </div>
 
   <div id="mensajeContrasena" aria-live="polite"></div>
