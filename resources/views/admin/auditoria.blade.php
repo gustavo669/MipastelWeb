@@ -55,7 +55,7 @@
 
   <div class="tarjeta">
     <div class="d-flex justify-content-between align-items-center mb-2 auditoria-cabecera">
-      <h5 class="titulo mb-0">Historial <span class="badge bg-secondary" id="total">0</span></h5>
+      <h5 class="titulo mb-0">Historial <span class="badge bg-light text-primary" id="total">0</span></h5>
       <div class="d-flex align-items-center gap-2 auditoria-paginacion">
         <button type="button" class="btn btn-sm btn-outline-secondary btn-paginacion-auditoria" id="btnAnterior" aria-label="Anterior" title="Anterior" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
         <span class="small text-muted" id="infoPagina">Página 1 de 1</span>
@@ -166,9 +166,10 @@ function detalle(a) {
 
 function fila(a) {
   const tipo = ACCIONES[a.accion] || [a.accion, 'secondary'];
-  const sobre = (RECURSOS[a.recurso] || a.recurso) + (a.recurso_id && a.recurso !== 'sesion' ? ' #' + a.recurso_id : '');
+  const sobre = esc(RECURSOS[a.recurso] || a.recurso) +
+    (a.recurso_id && a.recurso !== 'sesion' ? ' <span class="text-primary fw-semibold">#' + esc(a.recurso_id) + '</span>' : '');
   return '<tr><td class="text-nowrap">' + esc(a.fecha) + '</td><td>' + esc(a.usuario) + '</td>' +
-    '<td><span class="badge bg-' + tipo[1] + '">' + esc(tipo[0]) + '</span></td><td>' + esc(sobre) + '</td>' +
+    '<td><span class="badge bg-' + tipo[1] + '">' + esc(tipo[0]) + '</span></td><td>' + sobre + '</td>' +
     '<td>' + (a.sucursal ? '<span class="badge bg-primary">' + esc(a.sucursal) + '</span>' : '<span class="text-muted">-</span>') + '</td>' +
     '<td class="detalle">' + detalle(a) + '</td><td class="text-nowrap small">' + esc(a.ip || '') + '</td></tr>';
 }
