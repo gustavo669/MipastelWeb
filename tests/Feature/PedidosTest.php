@@ -296,7 +296,75 @@ class PedidosTest extends TestCase
             ->assertSee('Estado')
             ->assertSee('Activa')
             ->assertSee('Desactivar')
-            ->assertSee('No puedes desactivar tu propia cuenta');
+            ->assertSee('No puedes desactivar tu propia cuenta')
+            ->assertSee('data-resetear="'.$this->admin->id.'"', false)
+            ->assertSee('data-resetear="'.$this->tiendaJutiapa->id.'"', false);
+    }
+
+    public function test_panel_de_contrasenas_es_distinto_y_permite_administrar_claves_de_admin_y_sucursales(): void
+    {
+        $this->actingAs($this->admin)->get('/admin/contrasenas')
+            ->assertOk()
+            ->assertSee($this->admin->email)
+            ->assertSee($this->tiendaJutiapa->email)
+            ->assertSee('data-cambiar="'.$this->admin->id.'"', false)
+            ->assertSee('data-cambiar="'.$this->tiendaJutiapa->id.'"', false)
+            ->assertSee('Mostrar contraseñas')
+            ->assertDontSee('Crear usuario')
+            ->assertDontSee('data-estado=', false);
+    }
+
+    public function test_admin_puede_definir_contrasena_de_una_sucursal_y_revocar_sus_sesiones(): void
+    {
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            'id' => 'sesion-sucursal',
+            'user_id' => $this->tiendaJutiapa->id,
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->putJson("/admin/contrasenas/{$this->tiendaJutiapa->id}", [
+                'password' => 'clave-elegida-segura-123',
+                'password_confirmation' => 'clave-elegida-segura-123',
+            ])
+            ->assertOk()
+            ->assertJsonPath('sesion_cerrada', false);
+
+        $this->assertTrue(Hash::check('clave-elegida-segura-123', $this->tiendaJutiapa->fresh()->password));
+        $this->assertFalse($this->tiendaJutiapa->fresh()->debe_cambiar_clave);
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesion-sucursal']);
+
+        $auditoria = Auditoria::where('accion', 'restablecer_clave')
+            ->where('recurso_id', $this->tiendaJutiapa->id)
+            ->firstOrFail();
+        $this->assertStringNotContainsString('clave-elegida-segura-123', json_encode($auditoria->datos));
+    }
+
+    public function test_admin_debe_confirmar_su_contrasena_actual_para_cambiar_la_propia(): void
+    {
+        $this->actingAs($this->admin)
+            ->putJson("/admin/contrasenas/{$this->admin->id}", [
+                'password' => 'clave-admin-nueva-123',
+                'password_confirmation' => 'clave-admin-nueva-123',
+                'current_password' => 'incorrecta',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('current_password')
+            ->assertJsonPath('errors.current_password.0', 'La contraseña actual no es correcta.');
+
+        $this->actingAs($this->admin)
+            ->putJson("/admin/contrasenas/{$this->admin->id}", [
+                'password' => 'clave-admin-nueva-123',
+                'password_confirmation' => 'clave-admin-nueva-123',
+                'current_password' => 'clave-de-prueba',
+            ])
+            ->assertOk()
+            ->assertJsonPath('sesion_cerrada', true);
+
+        $this->assertGuest();
+        $this->assertTrue(Hash::check('clave-admin-nueva-123', $this->admin->fresh()->password));
     }
 
     public function test_usuario_inactivo_no_puede_iniciar_sesion_y_admin_no_puede_desactivarse(): void
@@ -372,7 +440,7 @@ class PedidosTest extends TestCase
 
     public function test_una_tienda_no_entra_a_las_pantallas_del_administrador(): void
     {
-        foreach (['/admin', '/admin/precios', '/admin/auditoria', '/admin/reportes', '/admin/usuarios', '/productos'] as $ruta) {
+        foreach (['/admin', '/admin/precios', '/admin/auditoria', '/admin/reportes', '/admin/usuarios', '/admin/contrasenas', '/productos'] as $ruta) {
             $this->actingAs($this->tiendaJutiapa)->get($ruta)->assertForbidden();
         }
 
@@ -390,12 +458,18 @@ class PedidosTest extends TestCase
         $this->actingAs($this->admin)->get('/dashboard')
             ->assertOk()
             ->assertSee('Usuarios')
+            ->assertSee('Contraseñas')
+            ->assertSee('class="btn btn-sm btn-outline-success"', false)
+            ->assertSee('/admin/contrasenas')
+            ->assertDontSee('Mi contraseña')
             ->assertSee('Control diario')
             ->assertSee('href="/admin/usuarios"', false);
 
         $this->actingAs($this->tiendaJutiapa)->get('/dashboard')
             ->assertOk()
-            ->assertDontSee('href="/admin/usuarios"', false);
+            ->assertDontSee('href="/admin/usuarios"', false)
+            ->assertDontSee('Contraseñas')
+            ->assertDontSee('Mi contraseña');
     }
 
     public function test_la_pantalla_de_pedidos_muestra_datos_del_cliente_y_pagos(): void

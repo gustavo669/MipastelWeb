@@ -60,6 +60,8 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
 
         Route::prefix('admin')->group(function () {
             Route::get('/usuarios', [AdminUsuariosController::class, 'index'])->name('admin.usuarios');
+            Route::get('/contrasenas', [AdminUsuariosController::class, 'contrasenas'])->name('admin.contrasenas');
+            Route::put('/contrasenas/{usuario}', [AdminUsuariosController::class, 'actualizarContrasena']);
             Route::post('/usuarios', [AdminUsuariosController::class, 'store']);
             Route::post('/usuarios/{usuario}/clave', [AdminUsuariosController::class, 'resetear']);
             Route::patch('/usuarios/{usuario}/estado', [AdminUsuariosController::class, 'cambiarEstado']);

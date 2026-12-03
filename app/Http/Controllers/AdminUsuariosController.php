@@ -23,6 +23,13 @@ class AdminUsuariosController extends Controller
         ]);
     }
 
+    public function contrasenas()
+    {
+        return view('admin.contrasenas', [
+            'usuarios' => User::with('sucursal')->orderBy('name')->get(),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $datos = $request->validate([
@@ -88,6 +95,43 @@ class AdminUsuariosController extends Controller
             'message' => "Contraseña restablecida para {$usuario->email}.",
             'password_temporal' => $password,
             'sesion_cerrada' => $sesionCerrada,
+        ]);
+    }
+
+    public function actualizarContrasena(Request $request, User $usuario)
+    {
+        $esPropiaCuenta = $request->user()->is($usuario);
+        $reglas = [
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+        ];
+
+        if ($esPropiaCuenta) {
+            $reglas['current_password'] = ['required', 'current_password'];
+            $reglas['password'][] = 'different:current_password';
+        }
+
+        $datos = $request->validate($reglas);
+        $usuario->password = $datos['password'];
+        $usuario->debe_cambiar_clave = false;
+        $usuario->save();
+        InvalidarSesionesUsuario::invalidar($usuario);
+
+        Auditoria::registrar('restablecer_clave', 'usuario', $usuario->id, [
+            'email' => $usuario->email,
+            'clave_temporal' => false,
+            'asignada_por_admin' => true,
+        ], $usuario->sucursal_id);
+
+        if ($esPropiaCuenta) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Contraseña actualizada para {$usuario->email}.",
+            'sesion_cerrada' => $esPropiaCuenta,
         ]);
     }
 
