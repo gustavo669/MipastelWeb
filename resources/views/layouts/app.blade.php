@@ -56,6 +56,7 @@
       <div class="d-flex align-items-center gap-2 mt-2 mt-xl-0">
         <span class="chip {{ $esAdmin ? 'd-inline-flex d-xl-none d-xxl-inline-flex' : '' }}">{{ $esAdmin ? 'Administrador' : ($usuario?->sucursal?->nombre ?? 'Sin sucursal') }}</span>
         <button id="btnInstalar" class="btn btn-sm btn-outline-primary d-none" type="button"><i class="fa-solid fa-download me-1"></i>Instalar app</button>
+        <div class="d-flex align-items-center gap-2 ms-auto">
         @if ($esAdmin)
         <a class="btn btn-sm btn-outline-success" href="{{ route('admin.contrasenas') }}">Contraseñas</a>
         @endif
@@ -63,6 +64,7 @@
           @csrf
           <button class="btn btn-sm btn-outline-danger" type="submit">Salir</button>
         </form>
+        </div>
       </div>
     </div>
   </div>

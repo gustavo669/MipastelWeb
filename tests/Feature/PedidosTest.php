@@ -455,7 +455,8 @@ class PedidosTest extends TestCase
 
     public function test_acceso_a_usuarios_aparece_en_inicio_solo_para_el_admin(): void
     {
-        $this->actingAs($this->admin)->get('/dashboard')
+        $respuestaAdmin = $this->actingAs($this->admin)->get('/dashboard');
+        $respuestaAdmin
             ->assertOk()
             ->assertSee('Usuarios')
             ->assertSee('Contraseñas')
@@ -464,6 +465,11 @@ class PedidosTest extends TestCase
             ->assertDontSee('Mi contraseña')
             ->assertSee('Control diario')
             ->assertSee('href="/admin/usuarios"', false);
+
+        $this->assertMatchesRegularExpression(
+            '~<div class="d-flex align-items-center gap-2 ms-auto">\s*<a class="btn btn-sm btn-outline-success" href="[^"]*/admin/contrasenas">Contraseñas</a>\s*<form method="POST" action="/logout"~',
+            $respuestaAdmin->getContent(),
+        );
 
         $this->actingAs($this->tiendaJutiapa)->get('/dashboard')
             ->assertOk()
