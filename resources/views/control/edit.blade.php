@@ -125,39 +125,29 @@
         <div class="tarjeta mb-0">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <div>
-              <h5 class="titulo mb-1">Anticipos de pedidos del día</h5>
-              <p class="form-text mb-0">Anticipos registrados en los pedidos de clientes.</p>
+              <h5 class="titulo mb-1">Pagos y devoluciones del día</h5>
+              <p class="form-text mb-0">Movimientos registrados en la fecha en que entró o salió el dinero.</p>
             </div>
             <span class="anticipo-contador">{{ count($anticipos) }} {{ count($anticipos) === 1 ? 'pedido' : 'pedidos' }}</span>
           </div>
           <div class="table-responsive tabla-anticipos">
             <table class="table table-hover table-bordered align-middle mb-0">
-              <thead><tr><th>Orden</th><th>Cliente</th><th class="col-telefono">Teléfono</th><th>Estado</th><th class="text-end">Anticipo</th></tr></thead>
+              <thead><tr><th>Orden</th><th>Cliente</th><th class="col-telefono">Teléfono</th><th>Movimiento</th><th>Recibido por</th><th class="text-end">Monto</th></tr></thead>
               <tbody>
                 @forelse ($anticipos as $anticipo)
                 <tr>
                   <td class="anticipo-orden">{{ $anticipo['no_orden'] ? '#'.$anticipo['no_orden'] : '—' }}</td>
                   <td>{{ $anticipo['cliente'] ?? 'Registro anterior' }}</td>
                   <td class="col-telefono">{{ $anticipo['telefono'] ?? '—' }}</td>
-                  <td>
-                    @php
-                      $estadoAnticipo = $anticipo['estado'];
-                      $claseEstadoAnticipo = match ($estadoAnticipo) {
-                        'pendiente' => 'bg-warning text-dark',
-                        'entregado' => 'bg-success',
-                        'cancelado' => 'bg-secondary',
-                        default => 'bg-secondary',
-                      };
-                    @endphp
-                    <span class="badge {{ $claseEstadoAnticipo }}">{{ $estadoAnticipo ? ucfirst($estadoAnticipo) : 'Histórico' }}</span>
-                  </td>
+                  <td>{{ ['anticipo' => 'Anticipo', 'abono' => 'Abono', 'devolucion' => 'Devolución'][$anticipo['tipo']] ?? 'Pago' }}</td>
+                  <td>{{ $anticipo['recibido_por'] ?? 'Histórico' }}</td>
                   <td class="text-end">Q{{ number_format($anticipo['monto'], 2) }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="5" class="text-center text-muted">No hay anticipos registrados en esta fecha.</td></tr>
+                <tr><td colspan="6" class="text-center text-muted">No hay pagos ni devoluciones registrados en esta fecha.</td></tr>
                 @endforelse
               </tbody>
-              <tfoot><tr class="fw-bold"><td colspan="4">Total anticipos</td><td class="text-end">Q{{ number_format($totalAnticipos, 2) }}</td></tr></tfoot>
+              <tfoot><tr class="fw-bold"><td colspan="5">Total neto de pagos y devoluciones</td><td class="text-end">Q{{ number_format($totalAnticipos, 2) }}</td></tr></tfoot>
             </table>
           </div>
         </div>

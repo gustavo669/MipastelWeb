@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AnticipoPastel;
 use App\Models\Auditoria;
 use App\Models\ControlInventario;
+use App\Models\PagoPedidoCliente;
 use App\Models\PedidoCliente;
 use App\Models\Producto;
 use App\Models\Sucursal;
@@ -92,9 +93,16 @@ class ControlDiarioTest extends TestCase
             'tamano' => 'Mediano',
             'cantidad' => 1,
             'precio' => 125,
-            'anticipo' => 45,
+            'anticipo' => 0,
             'saldo' => 80,
             'estado' => 'pendiente',
+        ]);
+        PagoPedidoCliente::create([
+            'pedido_cliente_id' => $pedido->id,
+            'sucursal_id' => $this->jutiapa->id,
+            'fecha' => today()->toDateString(),
+            'monto' => 45,
+            'tipo' => 'anticipo',
         ]);
         AnticipoPastel::create([
             'sucursal_id' => $this->jutiapa->id,

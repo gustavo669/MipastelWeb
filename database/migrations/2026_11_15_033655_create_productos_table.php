@@ -12,14 +12,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('productos', function (Blueprint $table) {
-        $table->id();
-        $table->unsignedSmallInteger('numero_orden')->unique();
-        $table->string('categoria', 20);   // 'pastel' u 'otro'
-        $table->string('nombre')->unique();
-        $table->decimal('precio', 10, 2);
-        $table->boolean('activo')->default(true);
-        $table->timestamps();
-    });
+            $table->id();
+            $table->unsignedSmallInteger('numero_orden')->unique();
+            $table->string('categoria', 20);   // 'pastel' u 'otro'
+            $table->string('nombre')->unique();
+            $table->decimal('precio', 10, 2);
+            $table->boolean('activo')->default(true);
+            $table->timestamps();
+        });
     }
 
     /**

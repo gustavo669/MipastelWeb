@@ -14,9 +14,13 @@ class ControlDiarioReglasTest extends TestCase
     use RefreshDatabase;
 
     private Sucursal $sucursal;
+
     private User $tienda;
+
     private User $admin;
+
     private Producto $activo;
+
     private Producto $inactivo;
 
     protected function setUp(): void

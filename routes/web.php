@@ -44,6 +44,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::get('/pedidos/clientes', [PedidoClienteController::class, 'listar']);
     Route::post('/pedidos/clientes', [PedidoClienteController::class, 'store']);
     Route::put('/pedidos/clientes/{pedido}', [PedidoClienteController::class, 'update']);
+    Route::post('/pedidos/clientes/{pedido}/pagos', [PedidoClienteController::class, 'registrarPago']);
     Route::delete('/pedidos/clientes/{pedido}', [PedidoClienteController::class, 'destroy']);
 
     // Control diario: el admin elige sucursal, cada tienda solo ve la suya
@@ -73,6 +74,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
             Route::delete('/normales/{pedido}', [AdminPedidosController::class, 'destroyNormal']);
             Route::get('/clientes', [AdminPedidosController::class, 'clientes']);
             Route::put('/clientes/{pedido}', [AdminPedidosController::class, 'updateCliente']);
+            Route::post('/clientes/{pedido}/pagos', [AdminPedidosController::class, 'registrarPago']);
             Route::delete('/clientes/{pedido}', [AdminPedidosController::class, 'destroyCliente']);
 
             // Reportes PDF (producción y ventas)

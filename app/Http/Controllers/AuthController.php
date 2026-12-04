@@ -33,7 +33,7 @@ class AuthController extends Controller
         ]);
 
         // El límite es por correo + dirección IP, así un intruso no bloquea a otras personas
-        $clave = Str::lower($credenciales['email']) . '|' . $request->ip();
+        $clave = Str::lower($credenciales['email']).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($clave, self::MAX_INTENTOS)) {
             event(new Lockout($request));

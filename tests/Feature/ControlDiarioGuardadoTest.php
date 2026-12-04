@@ -33,7 +33,7 @@ class ControlDiarioGuardadoTest extends TestCase
         $this->assertSame(1, ControlInventario::where('sucursal_id', $sucursal->id)->count());
 
         // y la página siguiente muestra la confirmación y la fila "Última captura"
-        $this->actingAs($usuario)->get('/control-diario?fecha=' . today()->toDateString())
+        $this->actingAs($usuario)->get('/control-diario?fecha='.today()->toDateString())
             ->assertOk()
             ->assertSee('Última captura de esta fecha', false);
     }

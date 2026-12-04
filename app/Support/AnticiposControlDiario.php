@@ -3,31 +3,33 @@
 namespace App\Support;
 
 use App\Models\AnticipoPastel;
-use App\Models\PedidoCliente;
+use App\Models\PagoPedidoCliente;
 
 class AnticiposControlDiario
 {
     /**
-     * Obtiene anticipos de pedidos registrados en la fecha y conserva registros manuales históricos no asociados.
+     * Obtiene movimientos de pago del día y conserva registros manuales históricos no asociados.
      *
-     * @return array<int, array{no_orden: ?string, monto: float, cliente: ?string, telefono: ?string, estado: ?string}>
+     * @return array<int, array{no_orden: ?string, monto: float, cliente: ?string, telefono: ?string, estado: ?string, tipo: string, recibido_por: ?string}>
      */
     public static function para(int $sucursalId, string $fecha): array
     {
-        $pedidos = PedidoCliente::where('sucursal_id', $sucursalId)
+        $pagos = PagoPedidoCliente::with(['pedido', 'receptor'])
+            ->where('sucursal_id', $sucursalId)
             ->whereDate('fecha', $fecha)
-            ->where('anticipo', '>', 0)
             ->orderBy('id')
             ->get();
 
-        $numerosPedido = $pedidos->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $numerosPedido = $pagos->pluck('pedido_cliente_id')->map(fn ($id) => (string) $id)->unique()->all();
 
-        $automaticos = $pedidos->map(fn (PedidoCliente $pedido) => [
-            'no_orden' => (string) $pedido->id,
-            'monto' => (float) $pedido->anticipo,
-            'cliente' => $pedido->nombre_cliente,
-            'telefono' => $pedido->telefono_cliente,
-            'estado' => $pedido->estado,
+        $automaticos = $pagos->map(fn (PagoPedidoCliente $pago) => [
+            'no_orden' => (string) $pago->pedido_cliente_id,
+            'monto' => $pago->tipo === 'devolucion' ? -(float) $pago->monto : (float) $pago->monto,
+            'cliente' => $pago->pedido?->nombre_cliente,
+            'telefono' => $pago->pedido?->telefono_cliente,
+            'estado' => $pago->pedido?->estado,
+            'tipo' => $pago->tipo,
+            'recibido_por' => $pago->receptor?->email,
         ]);
 
         $manuales = AnticipoPastel::where('sucursal_id', $sucursalId)
@@ -45,6 +47,8 @@ class AnticiposControlDiario
                 'cliente' => null,
                 'telefono' => null,
                 'estado' => null,
+                'tipo' => 'anticipo',
+                'recibido_por' => null,
             ]);
 
         return $automaticos->concat($manuales)->values()->all();

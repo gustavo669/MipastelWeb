@@ -8,6 +8,8 @@ use App\Models\PedidoNormal;
 use App\Models\Precio;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Support\AnticiposControlDiario;
+use App\Support\PagosPedidosCliente;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -214,7 +216,7 @@ class PedidosTest extends TestCase
         $this->assertSame(1, PedidoCliente::count());
     }
 
-    public function test_pedido_cliente_guarda_anticipo_saldo_y_estado_y_actualiza_el_saldo(): void
+    public function test_pedido_cliente_registra_pagos_por_fecha_y_actualiza_el_saldo_sin_editar_movimientos(): void
     {
         $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
             'nombre_cliente' => 'Ana López',
@@ -231,26 +233,128 @@ class PedidosTest extends TestCase
         $this->assertEquals(250, $pedido->total);
         $this->assertEquals(50, $pedido->anticipo);
         $this->assertEquals(200, $pedido->saldo);
+        $this->assertDatabaseHas('pagos_pedidos_clientes', [
+            'pedido_cliente_id' => $pedido->id,
+            'monto' => 50,
+            'tipo' => 'anticipo',
+            'recibido_por' => $this->tiendaJutiapa->id,
+        ]);
+        $this->assertSame(today()->toDateString(), $pedido->pagos()->firstOrFail()->fecha->toDateString());
 
         $this->putJson("/pedidos/clientes/{$pedido->id}", [
             'nombre_cliente' => 'Ana López',
             'telefono_cliente' => '5555-0101',
             'cantidad' => 3,
-            'anticipo' => 75,
             'estado' => 'entregado',
             'fecha_entrega' => today()->addDay()->toDateString(),
         ])->assertOk();
 
         $pedido->refresh();
         $this->assertEquals(375, $pedido->total);
-        $this->assertEquals(300, $pedido->saldo);
+        $this->assertEquals(325, $pedido->saldo);
         $this->assertSame('entregado', $pedido->estado);
+        $this->assertSame(1, $pedido->pagos()->count());
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 25])
+            ->assertOk();
+        $this->assertEquals(75, $pedido->fresh()->anticipo);
+        $this->assertEquals(300, $pedido->fresh()->saldo);
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 301])
+            ->assertStatus(422)->assertJsonValidationErrors('monto');
+        $this->assertSame(2, $pedido->pagos()->count());
+    }
+
+    public function test_un_pago_tardio_se_registra_en_su_fecha_y_cancelar_devuelve_lo_recibido(): void
+    {
+        $pedido = $this->pedidoCliente($this->jutiapa);
+        $pedido->update(['fecha' => today()->subDay()]);
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 40])
+            ->assertOk();
+
+        $this->assertCount(0, AnticiposControlDiario::para(
+            $this->jutiapa->id,
+            today()->subDay()->toDateString(),
+        ));
+        $movimientosHoy = AnticiposControlDiario::para($this->jutiapa->id, today()->toDateString());
+        $this->assertCount(1, $movimientosHoy);
+        $this->assertSame('abono', $movimientosHoy[0]['tipo']);
+        $this->assertEquals(40, $movimientosHoy[0]['monto']);
+        $this->assertSame($this->tiendaJutiapa->email, $movimientosHoy[0]['recibido_por']);
+
+        $this->travelTo(today()->addDay());
+        $this->putJson("/pedidos/clientes/{$pedido->id}", [
+            'cantidad' => 2,
+            'estado' => 'cancelado',
+            'fecha_entrega' => today()->addDay()->toDateString(),
+        ])->assertOk();
+
+        $this->assertDatabaseHas('pagos_pedidos_clientes', [
+            'pedido_cliente_id' => $pedido->id,
+            'monto' => 40,
+            'tipo' => 'devolucion',
+            'recibido_por' => $this->tiendaJutiapa->id,
+        ]);
+        $this->assertSame(today()->toDateString(), $pedido->pagos()->where('tipo', 'devolucion')->firstOrFail()->fecha->toDateString());
+        $this->assertSame('cancelado', $pedido->fresh()->estado);
+        $this->assertEquals(0, PagosPedidosCliente::totalNeto($pedido->fresh()));
+        $this->assertEquals(-40, array_sum(array_column(
+            AnticiposControlDiario::para($this->jutiapa->id, today()->toDateString()),
+            'monto',
+        )));
 
         $this->putJson("/pedidos/clientes/{$pedido->id}", [
-            'cantidad' => 1,
-            'anticipo' => 126,
+            'cantidad' => 2,
+            'estado' => 'cancelado',
             'fecha_entrega' => today()->addDay()->toDateString(),
-        ])->assertStatus(422)->assertJsonValidationErrors('anticipo');
+        ])->assertOk();
+        $this->assertSame(2, $pedido->pagos()->count());
+    }
+
+    public function test_el_admin_registra_pagos_en_la_sucursal_del_movimiento_y_cancela_con_devolucion(): void
+    {
+        $pedido = $this->pedidoCliente($this->jutiapa);
+
+        $this->actingAs($this->admin)
+            ->postJson("/admin/clientes/{$pedido->id}/pagos", ['monto' => 50])
+            ->assertOk();
+
+        $this->actingAs($this->admin)
+            ->deleteJson("/admin/clientes/{$pedido->id}")
+            ->assertStatus(422);
+
+        $datos = [
+            'sabor' => 'Fresas',
+            'tamano' => 'Mediano',
+            'cantidad' => 2,
+            'precio' => 125,
+            'sucursal_id' => $this->progreso->id,
+            'fecha_entrega' => today()->addDay()->toDateString(),
+            'estado' => 'pendiente',
+        ];
+        $this->actingAs($this->admin)
+            ->putJson("/admin/clientes/{$pedido->id}", $datos)
+            ->assertOk();
+
+        $this->assertCount(1, AnticiposControlDiario::para($this->jutiapa->id, today()->toDateString()));
+        $this->assertCount(0, AnticiposControlDiario::para($this->progreso->id, today()->toDateString()));
+
+        $datos['estado'] = 'cancelado';
+        $this->actingAs($this->admin)
+            ->putJson("/admin/clientes/{$pedido->id}", $datos)
+            ->assertOk();
+
+        $devolucion = $pedido->pagos()->where('tipo', 'devolucion')->firstOrFail();
+        $this->assertSame($this->progreso->id, $devolucion->sucursal_id);
+        $this->assertSame($this->admin->id, $devolucion->recibido_por);
+        $this->assertEquals(-50, array_sum(array_column(
+            AnticiposControlDiario::para($this->progreso->id, today()->toDateString()),
+            'monto',
+        )));
     }
 
     public function test_admin_puede_administrar_usuarios_y_el_comando_reinicia_claves(): void
@@ -365,6 +469,28 @@ class PedidosTest extends TestCase
 
         $this->assertGuest();
         $this->assertTrue(Hash::check('clave-admin-nueva-123', $this->admin->fresh()->password));
+    }
+
+    public function test_cambiar_la_propia_contrasena_invalida_las_otras_sesiones(): void
+    {
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            'id' => 'sesion-anterior',
+            'user_id' => $this->tiendaJutiapa->id,
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->put('/mi-clave', [
+                'current_password' => 'clave-de-prueba',
+                'password' => 'clave-nueva-segura-123',
+                'password_confirmation' => 'clave-nueva-segura-123',
+            ])
+            ->assertRedirect('/dashboard');
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'sesion-anterior']);
+        $this->assertTrue(Hash::check('clave-nueva-segura-123', $this->tiendaJutiapa->fresh()->password));
     }
 
     public function test_usuario_inactivo_no_puede_iniciar_sesion_y_admin_no_puede_desactivarse(): void
@@ -484,7 +610,7 @@ class PedidosTest extends TestCase
             ->assertOk()
             ->assertSee('Nombre del cliente')
             ->assertSee('Teléfono')
-            ->assertSee('Anticipo (Q)');
+            ->assertSee('Anticipo inicial recibido hoy (Q)');
     }
 
     public function test_admin_filtra_por_fecha_de_registro_aunque_la_entrega_sea_futura(): void

@@ -4,8 +4,8 @@ namespace App\Console\Commands;
 
 use App\Models\Auditoria;
 use App\Models\User;
-use Illuminate\Console\Command;
 use App\Support\InvalidarSesionesUsuario;
+use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class ClaveUsuario extends Command
@@ -21,12 +21,14 @@ class ClaveUsuario extends Command
 
         if (! $usuario) {
             $this->error("No existe una cuenta con el correo {$email}.");
+
             return self::FAILURE;
         }
 
         $password = $this->option('password') ?: Str::password(16, symbols: false);
         if (strlen($password) < 12) {
             $this->error('La contraseña debe tener al menos 12 caracteres.');
+
             return self::FAILURE;
         }
 

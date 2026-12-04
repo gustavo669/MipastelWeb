@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -16,8 +17,8 @@ return new class extends Migration
             $table->string('estado', 20)->default('pendiente')->after('saldo');
         });
 
-        \Illuminate\Support\Facades\DB::table('pedidos_clientes')
-            ->update(['saldo' => \Illuminate\Support\Facades\DB::raw('total')]);
+        DB::table('pedidos_clientes')
+            ->update(['saldo' => DB::raw('total')]);
     }
 
     public function down(): void

@@ -212,7 +212,9 @@ Railway antes de cargar datos reales:
    .\scripts\register-weekly-backup-task.ps1 -DestinationDirectory "C:\Users\TU_USUARIO\OneDrive\Respaldos MiPastel"
    ```
 
-   La tarea se ejecuta con tu usuario actual y requiere que hayas iniciado sesión en Windows. En el Programador de
+   La tarea se ejecuta con tu usuario actual, requiere que hayas iniciado sesión en Windows y que el equipo esté
+   encendido a la hora programada. `StartWhenAvailable` permite recuperar una ejecución perdida al volver a encender,
+   pero no sustituye un respaldo administrado en un servicio siempre disponible. En el Programador de
    tareas, ejecútala una vez manualmente y confirma que **Last Run Result** sea `0x0`, que aparezcan el `.sql` local
    y la copia en la carpeta sincronizada, y que el servicio de nube termine de subirla. Comprueba el resultado cada
    semana; una copia que solo está en el mismo disco no es externa.
@@ -232,6 +234,9 @@ Railway antes de cargar datos reales:
    ```
 
    Anota fecha y resultado de la restauración. Repite esta prueba periódicamente.
+   **Ensayo local completado el 3 de diciembre de 2026:** se migró y sembró Mi Pastel en MySQL 8.4.3 temporal,
+   se generó un dump de prueba y se restauró en una segunda base vacía. Se verificaron 1 pedido, 1 pago, 1 usuario y
+   86 productos. Este ensayo comprueba el procedimiento local; no sustituye probar una copia descargada de Railway.
 5. Las fotos no están dentro de MySQL. Descarga o copia también el volumen
    `/var/www/html/storage/app/public` semanalmente y conserva esa copia junto con el dump, o usa una política de
    respaldos de volúmenes separada.

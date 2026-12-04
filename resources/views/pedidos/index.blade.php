@@ -81,7 +81,7 @@
             <textarea class="form-control" id="cDetalles" rows="2" maxlength="500" placeholder="Detalles adicionales"></textarea>
           </div>
           <div class="col-md-6">
-            <label class="form-label" for="cAnticipo">Anticipo (Q)</label>
+            <label class="form-label" for="cAnticipo">Anticipo inicial recibido hoy (Q)</label>
             <input type="number" class="form-control" id="cAnticipo" min="0" step="0.01" value="0">
           </div>
           <div class="col-md-12">
@@ -144,7 +144,7 @@
         <h5 class="titulo mb-3">Pedidos de Cliente</h5>
         <div class="table-responsive">
           <table class="table table-hover table-bordered align-middle">
-            <thead class="table-light"><tr><th>ID</th><th>Sucursal</th><th>Cliente</th><th>Teléfono</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>Total</th><th>Anticipo</th><th>Saldo</th><th>Entrega</th><th>Estado</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
+            <thead class="table-light"><tr><th>ID</th><th>Sucursal</th><th>Cliente</th><th>Teléfono</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>Total</th><th>Pagado neto</th><th>Saldo</th><th>Entrega</th><th>Estado</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
             <tbody id="tablaC"><tr><td colspan="17" class="text-center">Cargando...</td></tr></tbody>
           </table>
         </div>
@@ -169,8 +169,7 @@
           <input type="text" class="form-control mb-3" id="editNombreCliente" maxlength="150">
           <label class="form-label" for="editTelefonoCliente">Teléfono</label>
           <input type="tel" class="form-control mb-3" id="editTelefonoCliente" maxlength="30">
-          <label class="form-label" for="editAnticipo">Anticipo (Q)</label>
-          <input type="number" class="form-control mb-3" id="editAnticipo" min="0" step="0.01">
+          <p class="form-text">Los pagos no se editan aquí. Registra cada pago el día que se recibe desde la lista de pedidos.</p>
           <label class="form-label" for="editEstado">Estado</label>
           <select class="form-select mb-3" id="editEstado">
             <option value="pendiente">Pendiente</option>
@@ -213,6 +212,18 @@ const URL_TIPO = { t: '/pedidos/normales', c: '/pedidos/clientes' };
 
 function mostrarTab(idBoton) {
   bootstrap.Tab.getOrCreateInstance(el(idBoton)).show();
+}
+
+async function registrarAbono(id) {
+  const monto = prompt('Monto recibido hoy (Q):');
+  if (monto === null || monto.trim() === '') return;
+  const r = await api('POST', URL_TIPO.c + '/' + id + '/pagos', { monto: monto });
+  if (r.sessionExpired) return;
+  if (r.ok) {
+    await cargarRegistrados();
+  } else {
+    alert(mensajeDeError(r.data));
+  }
 }
 
 /* Llamada al servidor: devuelve { ok, data }. Si el cuerpo es FormData se manda como multipart. */
@@ -565,7 +576,9 @@ const estadoBadge = (p) => {
 };
 
 const botonesDe = (p, tipo) => p.editable
-  ? '<button type="button" class="btn btn-sm btn-primary me-1" data-editar="' + p.id + '" data-tipo="' + tipo + '">Editar</button>' +
+  ? (tipo === 'c' && p.estado !== 'cancelado' && p.saldo > 0
+      ? '<button type="button" class="btn btn-sm btn-outline-success me-1" data-pagar="' + p.id + '">Abonar</button>' : '') +
+    '<button type="button" class="btn btn-sm btn-primary me-1" data-editar="' + p.id + '" data-tipo="' + tipo + '">Editar</button>' +
     '<button type="button" class="btn btn-sm btn-danger" data-eliminar="' + p.id + '" data-tipo="' + tipo + '">Eliminar</button>'
   : '<span class="text-muted">-</span>';
 
@@ -632,7 +645,6 @@ function abrirEdicion(tipo, id) {
   el('editDedicatoria').value = p.dedicatoria || '';
   el('editNombreCliente').value = p.nombre_cliente || '';
   el('editTelefonoCliente').value = p.telefono_cliente || '';
-  el('editAnticipo').value = p.anticipo || 0;
   el('editEstado').value = p.estado || 'pendiente';
   bootstrap.Modal.getOrCreateInstance(el('modalEditar')).show();
 }
@@ -645,9 +657,11 @@ async function guardarEdicion() {
     detalles: el('editDetalles').value,
   };
   if (edicion.tipo === 'c') {
+    const pedidoActual = registrados.c.find((p) => p.id === edicion.id);
+    if (el('editEstado').value === 'cancelado' && pedidoActual.estado !== 'cancelado' &&
+        !confirm('Al cancelar se registrará la devolución de ' + dinero(pedidoActual.anticipo) + ' en la caja de hoy. ¿Continuar?')) return;
     cuerpo.nombre_cliente = el('editNombreCliente').value.trim();
     cuerpo.telefono_cliente = el('editTelefonoCliente').value.trim();
-    cuerpo.anticipo = parseFloat(el('editAnticipo').value) || 0;
     cuerpo.estado = el('editEstado').value;
     cuerpo.color = el('editColor').value;
     cuerpo.dedicatoria = el('editDedicatoria').value;
@@ -701,6 +715,8 @@ el('tablaLista').addEventListener('click', (ev) => {
   el(idCuerpo).addEventListener('click', (ev) => {
     const e = ev.target.closest('[data-editar]');
     if (e) return abrirEdicion(e.getAttribute('data-tipo'), parseInt(e.getAttribute('data-editar'), 10));
+    const p = ev.target.closest('[data-pagar]');
+    if (p) return registrarAbono(parseInt(p.getAttribute('data-pagar'), 10));
     const d = ev.target.closest('[data-eliminar]');
     if (d) return eliminar(d.getAttribute('data-tipo'), parseInt(d.getAttribute('data-eliminar'), 10));
   });

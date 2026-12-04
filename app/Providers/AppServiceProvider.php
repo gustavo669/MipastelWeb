@@ -48,5 +48,5 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Lockout::class, fn (Lockout $e) => Auditoria::registrar(
             'login_bloqueado', 'sesion', null, ['motivo' => 'Demasiados intentos'], null, null, (string) $e->request->input('email')));
 
-            }
+    }
 }

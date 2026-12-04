@@ -48,7 +48,7 @@ class ReportePedidos
     /**
      * Reporte de producción: cuántos pasteles de cada tipo pide cada sucursal, más el control de pedidos de clientes.
      *
-     * @param array $sucursales nombres de sucursal, en el orden en que irán las columnas
+     * @param  array  $sucursales  nombres de sucursal, en el orden en que irán las columnas
      */
     public static function produccion(array $normales, array $clientes, array $sucursales): array
     {
@@ -133,7 +133,7 @@ class ReportePedidos
         foreach ($normales as $p) {
             $producto = self::descripcion($p['tamano'], $p['sabor']);
             $precio = round((float) $p['precio'], 2);
-            $clave = $p['sucursal'] . '|' . $producto . '|' . number_format($precio, 2, '.', '');
+            $clave = $p['sucursal'].'|'.$producto.'|'.number_format($precio, 2, '.', '');
 
             if (! isset($agrupado[$clave])) {
                 $agrupado[$clave] = ['sucursal' => $p['sucursal'], 'producto' => $producto, 'precio' => $precio, 'cantidad' => 0];

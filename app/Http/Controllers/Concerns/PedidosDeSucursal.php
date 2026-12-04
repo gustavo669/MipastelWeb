@@ -21,7 +21,7 @@ trait PedidosDeSucursal
      * Sucursal con la que se trabaja. Un usuario de tienda siempre usa la suya.
      * El administrador la elige con `sucursal_id` (en la dirección o en el cuerpo de la petición).
      *
-     * @param bool $porDefecto si el admin no eligió ninguna, usa la primera (solo para abrir la pantalla)
+     * @param  bool  $porDefecto  si el admin no eligió ninguna, usa la primera (solo para abrir la pantalla)
      */
     protected function sucursalDelUsuario(Request $request, bool $porDefecto = false): Sucursal
     {

@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\PedidosDeSucursal;
 use App\Models\PedidoCliente;
 use App\Models\Precio;
+use App\Support\PagosPedidosCliente;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +18,7 @@ class PedidoClienteController extends Controller
 
     private function urlFoto(?string $nombre): ?string
     {
-        return $nombre ? asset('storage/uploads/' . $nombre) : null;
+        return $nombre ? asset('storage/uploads/'.$nombre) : null;
     }
 
     /** Pedidos de cliente registrados en una fecha (por defecto hoy) de la sucursal del usuario. */
@@ -26,6 +28,7 @@ class PedidoClienteController extends Controller
         $fecha = $request->validate(['fecha' => ['nullable', 'date']])['fecha'] ?? today()->toDateString();
 
         $pedidos = PedidoCliente::where('sucursal_id', $sucursal->id)
+            ->with('pagos')
             ->whereDate('fecha', $fecha)
             ->orderByDesc('fecha')->orderByDesc('id')
             ->get()
@@ -39,8 +42,8 @@ class PedidoClienteController extends Controller
                 'total' => (float) $p->total,
                 'nombre_cliente' => $p->nombre_cliente,
                 'telefono_cliente' => $p->telefono_cliente,
-                'anticipo' => (float) $p->anticipo,
-                'saldo' => (float) $p->saldo,
+                'anticipo' => $p->pagado,
+                'saldo' => $p->estado === 'cancelado' ? 0 : round((float) $p->total - $p->pagado, 2),
                 'estado' => $p->estado,
                 'fecha_entrega' => $p->fecha_entrega?->toDateString(),
                 'color' => $p->color,
@@ -67,7 +70,7 @@ class PedidoClienteController extends Controller
             'cantidad' => ['required', 'integer', 'min:1', 'max:1000'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
             'precio' => ['nullable', 'numeric', 'min:0', 'max:100000'],
-            'anticipo' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'anticipo' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:10000000'],
             'color' => ['nullable', 'string', 'max:50'],
             'dedicatoria' => ['nullable', 'string', 'max:500'],
             'detalles' => ['nullable', 'string', 'max:500'],
@@ -118,33 +121,41 @@ class PedidoClienteController extends Controller
         $fotoNombre = null;
         if ($request->hasFile('foto')) {
             $archivo = $request->file('foto');
-            $fotoNombre = now()->format('YmdHis') . '_' . Str::random(6) . '.' . $archivo->extension();
+            $fotoNombre = now()->format('YmdHis').'_'.Str::random(6).'.'.$archivo->extension();
             $archivo->storeAs('uploads', $fotoNombre, 'public');
         }
 
         try {
-            $pedido = PedidoCliente::create([
-                'sucursal_id' => $sucursal->id,
-                'fecha' => now(),
-                'sabor' => $saborReal,
-                'nombre_cliente' => $datos['nombre_cliente'],
-                'telefono_cliente' => $datos['telefono_cliente'],
-                'sabor_personalizado' => $esOtro ? $saborReal : null,
-                'tamano' => $datos['tamano'],
-                'cantidad' => $datos['cantidad'],
-                'precio' => $precio,
-                'anticipo' => $anticipo,
-                'saldo' => round($total - $anticipo, 2),
-                'estado' => 'pendiente',
-                'fecha_entrega' => $datos['fecha_entrega'],
-                'color' => $datos['color'] ?? null,
-                'dedicatoria' => $datos['dedicatoria'] ?? null,
-                'detalles' => $datos['detalles'] ?? null,
-                'foto_path' => $fotoNombre,
-            ]);
+            $pedido = DB::transaction(function () use ($sucursal, $datos, $saborReal, $esOtro, $precio, $total, $fotoNombre, $anticipo, $request) {
+                $pedido = PedidoCliente::create([
+                    'sucursal_id' => $sucursal->id,
+                    'fecha' => now(),
+                    'sabor' => $saborReal,
+                    'nombre_cliente' => $datos['nombre_cliente'],
+                    'telefono_cliente' => $datos['telefono_cliente'],
+                    'sabor_personalizado' => $esOtro ? $saborReal : null,
+                    'tamano' => $datos['tamano'],
+                    'cantidad' => $datos['cantidad'],
+                    'precio' => $precio,
+                    'anticipo' => 0,
+                    'saldo' => $total,
+                    'estado' => 'pendiente',
+                    'fecha_entrega' => $datos['fecha_entrega'],
+                    'color' => $datos['color'] ?? null,
+                    'dedicatoria' => $datos['dedicatoria'] ?? null,
+                    'detalles' => $datos['detalles'] ?? null,
+                    'foto_path' => $fotoNombre,
+                ]);
+
+                if ($anticipo > 0) {
+                    PagosPedidosCliente::registrar($pedido, $anticipo, $request->user(), 'anticipo');
+                }
+
+                return $pedido;
+            });
         } catch (\Throwable $e) {
             if ($fotoNombre) {
-                Storage::disk('public')->delete('uploads/' . $fotoNombre); // no dejar fotos huérfanas
+                Storage::disk('public')->delete('uploads/'.$fotoNombre); // no dejar fotos huérfanas
             }
             throw $e;
         }
@@ -161,7 +172,6 @@ class PedidoClienteController extends Controller
             'nombre_cliente' => ['sometimes', 'required', 'string', 'max:150'],
             'telefono_cliente' => ['sometimes', 'required', 'string', 'max:30'],
             'cantidad' => ['required', 'integer', 'min:1', 'max:1000'],
-            'anticipo' => ['sometimes', 'numeric', 'min:0', 'max:10000000'],
             'estado' => ['sometimes', 'required', 'in:pendiente,entregado,cancelado'],
             'fecha_entrega' => ['required', 'date', 'after_or_equal:today'],
             'color' => ['nullable', 'string', 'max:50'],
@@ -169,36 +179,63 @@ class PedidoClienteController extends Controller
             'detalles' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $cantidad = (int) $datos['cantidad'];
-        $anticipo = (float) ($datos['anticipo'] ?? $pedido->anticipo);
-        $total = $cantidad * (float) $pedido->precio;
-        if ($anticipo > $total) {
-            throw ValidationException::withMessages(['anticipo' => 'El anticipo no puede ser mayor que el total del pedido.']);
-        }
+        DB::transaction(function () use ($request, $pedido, $datos) {
+            $pedido = PedidoCliente::whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+            $this->autorizar($request, $pedido);
 
-        $pedido->update([
-            'nombre_cliente' => $datos['nombre_cliente'] ?? $pedido->nombre_cliente,
-            'telefono_cliente' => $datos['telefono_cliente'] ?? $pedido->telefono_cliente,
-            'cantidad' => $cantidad,
-            'anticipo' => $anticipo,
-            'saldo' => round($total - $anticipo, 2),
-            'estado' => $datos['estado'] ?? $pedido->estado,
-            'fecha_entrega' => $datos['fecha_entrega'],
-            'color' => array_key_exists('color', $datos) ? $datos['color'] : $pedido->color,
-            'dedicatoria' => array_key_exists('dedicatoria', $datos) ? $datos['dedicatoria'] : $pedido->dedicatoria,
-            'detalles' => array_key_exists('detalles', $datos) ? $datos['detalles'] : $pedido->detalles,
-        ]);
+            $cantidad = (int) $datos['cantidad'];
+            $total = $cantidad * (float) $pedido->precio;
+            $estado = $datos['estado'] ?? $pedido->estado;
+            if ($pedido->estado === 'cancelado' && $estado !== 'cancelado') {
+                throw ValidationException::withMessages(['estado' => 'Un pedido cancelado no se puede reactivar.']);
+            }
+
+            if ($estado !== 'cancelado' && PagosPedidosCliente::totalNeto($pedido) > $total) {
+                throw ValidationException::withMessages(['cantidad' => 'El total del pedido no puede ser menor que los pagos recibidos.']);
+            }
+
+            if ($estado === 'cancelado') {
+                PagosPedidosCliente::cancelar($pedido, $request->user());
+            }
+
+            $pagado = PagosPedidosCliente::totalNeto($pedido);
+            $pedido->update([
+                'nombre_cliente' => $datos['nombre_cliente'] ?? $pedido->nombre_cliente,
+                'telefono_cliente' => $datos['telefono_cliente'] ?? $pedido->telefono_cliente,
+                'cantidad' => $cantidad,
+                'estado' => $estado,
+                'anticipo' => $estado === 'cancelado' ? 0 : $pagado,
+                'saldo' => $estado === 'cancelado' ? 0 : round($total - $pagado, 2),
+                'fecha_entrega' => $datos['fecha_entrega'],
+                'color' => array_key_exists('color', $datos) ? $datos['color'] : $pedido->color,
+                'dedicatoria' => array_key_exists('dedicatoria', $datos) ? $datos['dedicatoria'] : $pedido->dedicatoria,
+                'detalles' => array_key_exists('detalles', $datos) ? $datos['detalles'] : $pedido->detalles,
+            ]);
+        });
 
         return response()->json(['success' => true, 'message' => 'Pedido actualizado correctamente']);
+    }
+
+    public function registrarPago(Request $request, PedidoCliente $pedido)
+    {
+        $this->autorizar($request, $pedido);
+        $datos = $request->validate([
+            'monto' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:10000000'],
+        ]);
+
+        PagosPedidosCliente::registrar($pedido, (float) $datos['monto'], $request->user());
+
+        return response()->json(['success' => true, 'message' => 'Pago registrado correctamente.']);
     }
 
     public function destroy(Request $request, PedidoCliente $pedido)
     {
         $this->autorizar($request, $pedido);
         abort_unless($this->esEditable($pedido), 422, 'No se pueden eliminar pedidos con fecha de entrega pasada.');
+        abort_if($pedido->pagos()->exists(), 422, 'No se puede eliminar un pedido con movimientos de caja; cancélalo para registrar la devolución.');
 
         if ($pedido->foto_path) {
-            Storage::disk('public')->delete('uploads/' . $pedido->foto_path);
+            Storage::disk('public')->delete('uploads/'.$pedido->foto_path);
         }
         $pedido->delete();
 

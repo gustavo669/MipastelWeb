@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\RolMiddleware;
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\VerificarCuentaActiva;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,10 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'rol' => \App\Http\Middleware\RolMiddleware::class,
-            'cuenta.activa' => \App\Http\Middleware\VerificarCuentaActiva::class,
+            'rol' => RolMiddleware::class,
+            'cuenta.activa' => VerificarCuentaActiva::class,
         ]);
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(SecurityHeaders::class);
 
         // Detrás del proxy del hosting (Render, Railway, Nginx...) para que Laravel vea el HTTPS y la IP real
         // de cada sucursal; sin esto, el historial de auditoría guardaría siempre la IP del proxy.

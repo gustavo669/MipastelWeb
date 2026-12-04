@@ -9,7 +9,7 @@ class PrecioSeeder extends Seeder
 {
     public function run(): void
     {
-       
+
         $precios = [
             ['Fresas', 'Mini', 60.00],
             ['Fresas', 'Pequeño', 85.00],

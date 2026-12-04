@@ -49,7 +49,7 @@ class AdminAuditoriaController extends Controller
         $pagina = Auditoria::with('sucursal')
             ->whereDate('created_at', '>=', $f['fecha_inicio'])
             ->whereDate('created_at', '<=', $f['fecha_fin'])
-            ->when($f['usuario'] ?? null, fn ($q, $u) => $q->where('usuario', 'like', '%' . $u . '%'))
+            ->when($f['usuario'] ?? null, fn ($q, $u) => $q->where('usuario', 'like', '%'.$u.'%'))
             ->when($f['accion'] ?? null, fn ($q, $a) => $q->where('accion', $a))
             ->when($f['recurso'] ?? null, fn ($q, $r) => $q->where('recurso', $r))
             ->when($f['sucursal_id'] ?? null, fn ($q, $id) => $q->where('sucursal_id', $id))

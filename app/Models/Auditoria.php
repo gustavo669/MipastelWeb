@@ -35,8 +35,8 @@ class Auditoria extends Model
     /**
      * Guarda un evento. Si falla, solo lo reporta: el historial nunca debe tumbar la operación principal.
      *
-     * @param Authenticatable|null $usuario quién lo hizo (por defecto, el usuario con sesión)
-     * @param string|null          $etiqueta texto a mostrar como usuario (para intentos de login sin usuario)
+     * @param  Authenticatable|null  $usuario  quién lo hizo (por defecto, el usuario con sesión)
+     * @param  string|null  $etiqueta  texto a mostrar como usuario (para intentos de login sin usuario)
      */
     public static function registrar(
         string $accion,

@@ -20,13 +20,14 @@ class ImportarPedidos extends Command
         $carpeta = base_path($this->option('carpeta'));
 
         $archivos = [
-            'pedidos_normales' => $carpeta . '/pedidos_normales.csv',
-            'pedidos_clientes' => $carpeta . '/pedidos_clientes.csv',
+            'pedidos_normales' => $carpeta.'/pedidos_normales.csv',
+            'pedidos_clientes' => $carpeta.'/pedidos_clientes.csv',
         ];
 
         foreach ($archivos as $tabla => $ruta) {
             if (! is_file($ruta)) {
                 $this->error("No encuentro el archivo: $ruta");
+
                 return self::FAILURE;
             }
         }
@@ -104,6 +105,32 @@ class ImportarPedidos extends Command
 
         // upsert: si se vuelve a correr el comando no duplica pedidos
         DB::table($tabla)->upsert($lote, ['id'], $columnasAActualizar);
+
+        if ($tabla === 'pedidos_clientes') {
+            foreach ($lote as $registro) {
+                if (empty($registro['id']) || (float) ($registro['anticipo'] ?? 0) <= 0) {
+                    continue;
+                }
+
+                $existeAnticipo = DB::table('pagos_pedidos_clientes')
+                    ->where('pedido_cliente_id', $registro['id'])
+                    ->where('tipo', 'anticipo')
+                    ->exists();
+                if ($existeAnticipo) {
+                    continue;
+                }
+
+                $pedido = DB::table('pedidos_clientes')->where('id', $registro['id'])->first(['sucursal_id', 'fecha']);
+                DB::table('pagos_pedidos_clientes')->insert([
+                    'pedido_cliente_id' => $registro['id'],
+                    'sucursal_id' => $pedido->sucursal_id,
+                    'fecha' => substr($pedido->fecha, 0, 10),
+                    'monto' => $registro['anticipo'],
+                    'tipo' => 'anticipo',
+                    'recibido_por' => null,
+                ]);
+            }
+        }
     }
 
     private function sucursalId(string $nombre): int

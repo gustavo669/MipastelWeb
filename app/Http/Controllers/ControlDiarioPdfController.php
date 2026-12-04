@@ -6,10 +6,11 @@ use App\Models\ControlInventario;
 use App\Models\GastoDiario;
 use App\Models\Producto;
 use App\Models\Sucursal;
+use App\Support\AnticiposControlDiario;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use App\Support\AnticiposControlDiario;
+use Illuminate\Support\Str;
 use ZipArchive;
 
 class ControlDiarioPdfController extends Controller
@@ -36,7 +37,7 @@ class ControlDiarioPdfController extends Controller
         $fecha = Carbon::parse($request->input('fecha'))->toDateString();
 
         $ruta = tempnam(sys_get_temp_dir(), 'cd');
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         abort_unless($zip->open($ruta, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 500, 'No se pudo crear el ZIP.');
 
         foreach (Sucursal::where('activa', true)->orderBy('nombre')->get() as $sucursal) {
@@ -58,6 +59,7 @@ class ControlDiarioPdfController extends Controller
 
         if ($user->rol === 'admin') {
             $id = $request->input('sucursal_id') ?: Sucursal::orderBy('nombre')->value('id');
+
             return Sucursal::findOrFail($id);
         }
 
@@ -66,7 +68,8 @@ class ControlDiarioPdfController extends Controller
 
     private function nombreArchivo(Sucursal $sucursal, string $fecha): string
     {
-        $nombre = preg_replace('/[^A-Za-z0-9]+/', '_', \Illuminate\Support\Str::ascii($sucursal->nombre));
+        $nombre = preg_replace('/[^A-Za-z0-9]+/', '_', Str::ascii($sucursal->nombre));
+
         return "ControlDiario_{$fecha}_{$nombre}.pdf";
     }
 
@@ -81,7 +84,7 @@ class ControlDiarioPdfController extends Controller
     {
         $rutaLogo = public_path('Logo.png');
         $logo = is_file($rutaLogo)
-            ? 'data:image/png;base64,' . base64_encode(file_get_contents($rutaLogo))
+            ? 'data:image/png;base64,'.base64_encode(file_get_contents($rutaLogo))
             : null;
 
         $registros = ControlInventario::where('sucursal_id', $sucursal->id)
@@ -166,7 +169,7 @@ class ControlDiarioPdfController extends Controller
             'resumen' => [
                 ['TOTAL 1', $total1, false],
                 ['TOTAL 2', $total2, false],
-                ['ANTICIPOS', $totalAnticipos, false],
+                ['PAGOS / DEVOLUCIONES', $totalAnticipos, false],
                 ['OTROS INGRESOS', $otrosIngresos, false],
                 ['TOTAL', $totalGeneral, false],
                 ['(Menos) GASTOS', $totalGastos, false],

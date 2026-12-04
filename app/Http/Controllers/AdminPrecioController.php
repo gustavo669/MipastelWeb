@@ -58,7 +58,7 @@ class AdminPrecioController extends Controller
         }
 
         DB::transaction(function () use ($datos) {
-            if (!empty($datos['precios'])) {
+            if (! empty($datos['precios'])) {
                 $precios = Precio::whereIn('id', array_column($datos['precios'], 'id'))->get()->keyBy('id');
                 foreach ($datos['precios'] as $fila) {
                     $precio = $precios[$fila['id']];
@@ -67,7 +67,7 @@ class AdminPrecioController extends Controller
                 }
             }
 
-            if (!empty($datos['productos'])) {
+            if (! empty($datos['productos'])) {
                 $productos = Producto::whereIn('id', array_column($datos['productos'], 'id'))->get()->keyBy('id');
                 foreach ($datos['productos'] as $fila) {
                     $producto = $productos[$fila['id']];

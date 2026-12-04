@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-       Schema::create('anticipos_pasteles', function (Blueprint $table) {
+        Schema::create('anticipos_pasteles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('sucursal_id')->constrained('sucursales');
             $table->date('fecha');

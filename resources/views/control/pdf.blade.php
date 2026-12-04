@@ -87,15 +87,15 @@
     <tr>
       <td style="width:30%">
         <table class="caja">
-          <tr><th colspan="2">ANTICIPOS DE PASTELES</th></tr>
-          <tr><th>No. Orden</th><th>Cantidad</th></tr>
+          <tr><th colspan="2">PAGOS Y DEVOLUCIONES DE PEDIDOS</th></tr>
+          <tr><th>No. Orden / Movimiento</th><th>Monto</th></tr>
           @foreach ($anticipos as $a)
-          <tr><td>{{ $a['no_orden'] ? '#'.$a['no_orden'] : '' }}&nbsp;</td><td class="dinero">Q {{ number_format($a['monto'], 2) }}&nbsp;</td></tr>
+          <tr><td>{{ $a['no_orden'] ? '#'.$a['no_orden'] : '' }} {{ $a['tipo'] === 'devolucion' ? 'Devolución' : ucfirst($a['tipo']) }}&nbsp;</td><td class="dinero">Q {{ number_format($a['monto'], 2) }}&nbsp;</td></tr>
           @endforeach
           @for ($n = count($anticipos); $n < 8; $n++)
           <tr><td>&nbsp;</td><td class="dinero">&nbsp;</td></tr>
           @endfor
-          <tr class="subtotal"><td>TOTAL</td><td class="dinero">Q {{ number_format($totalAnticipos, 2) }}</td></tr>
+          <tr class="subtotal"><td>TOTAL NETO</td><td class="dinero">Q {{ number_format($totalAnticipos, 2) }}</td></tr>
         </table>
       </td>
       <td style="width:35%">

@@ -14,11 +14,11 @@ class RolMiddleware
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
-{
-    if (! $request->user() || ! in_array($request->user()->rol, $roles)) {
-        abort(403);
-    }
-    return $next($request);
-}
+    {
+        if (! $request->user() || ! in_array($request->user()->rol, $roles)) {
+            abort(403);
+        }
 
-}   
+        return $next($request);
+    }
+}

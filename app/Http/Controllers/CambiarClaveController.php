@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Auditoria;
+use App\Support\InvalidarSesionesUsuario;
 use Illuminate\Http\Request;
 
 class CambiarClaveController extends Controller
@@ -23,6 +24,7 @@ class CambiarClaveController extends Controller
         $usuario->password = $datos['password'];
         $usuario->debe_cambiar_clave = false;
         $usuario->save();
+        InvalidarSesionesUsuario::invalidar($usuario);
 
         Auditoria::registrar(
             'cambiar_clave',

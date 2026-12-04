@@ -11,11 +11,10 @@ use App\Models\Auditoria;
 class ControlDiarioCambios
 {
     /**
-     * @param array<int, array<string, mixed>> $antes    producto_id => [campo => valor] guardado antes
-     * @param array<int, array<string, mixed>> $nuevos   producto_id => [campo => valor] que se guarda ahora
-     * @param array<int, string>               $nombres  producto_id => nombre del producto
-     * @param string[]                         $campos   campos de conteo a comparar
-     *
+     * @param  array<int, array<string, mixed>>  $antes  producto_id => [campo => valor] guardado antes
+     * @param  array<int, array<string, mixed>>  $nuevos  producto_id => [campo => valor] que se guarda ahora
+     * @param  array<int, string>  $nombres  producto_id => nombre del producto
+     * @param  string[]  $campos  campos de conteo a comparar
      * @return array<int, array{producto: string, cambios: array<string, array{0: int, 1: int}>}>
      */
     public static function conteos(array $antes, array $nuevos, array $nombres, array $campos): array
@@ -36,7 +35,7 @@ class ControlDiarioCambios
             }
 
             if ($diferencias) {
-                $cambios[] = ['producto' => $nombres[$productoId] ?? '#' . $productoId, 'cambios' => $diferencias];
+                $cambios[] = ['producto' => $nombres[$productoId] ?? '#'.$productoId, 'cambios' => $diferencias];
             }
         }
 
@@ -63,8 +62,8 @@ class ControlDiarioCambios
     /**
      * Resumen completo de un guardado del control diario.
      *
-     * @param array $gastosAntes  [campo => valor] (puede estar vacío si ese día no había nada)
-     * @param array $gastosNuevos [campo => valor]
+     * @param  array  $gastosAntes  [campo => valor] (puede estar vacío si ese día no había nada)
+     * @param  array  $gastosNuevos  [campo => valor]
      */
     public static function resumen(
         string $fecha,

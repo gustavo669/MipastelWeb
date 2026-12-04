@@ -44,5 +44,8 @@ jobs:
       - name: Instalar dependencias
         run: composer install --no-interaction --prefer-dist
 
+      - name: Verificar estilo PHP
+        run: vendor/bin/pint --test
+
       - name: Ejecutar pruebas
         run: php artisan test

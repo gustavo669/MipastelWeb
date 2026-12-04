@@ -7,8 +7,8 @@ como aplicación web progresiva (PWA) en teléfonos y tablets.
 ## Funciones
 
 - Registro de pedidos normales y pedidos personalizados de clientes, con foto de referencia.
-- Datos del cliente, teléfono, anticipo, saldo y estados pendiente, entregado o cancelado.
-- Control diario de inventario, gastos, ingresos y anticipos por sucursal.
+- Datos del cliente, teléfono, pagos con fecha y responsable, saldo y estados pendiente, entregado o cancelado.
+- Control diario de inventario, gastos, ingresos, pagos y devoluciones por sucursal.
 - Reportes PDF, auditoría de cambios y administración del catálogo de productos y precios.
 - Interfaz adaptable a celulares, protegida por sesión y roles.
 

@@ -5,10 +5,10 @@ namespace App\Console\Commands;
 use App\Models\Auditoria;
 use App\Models\Sucursal;
 use App\Models\User;
+use App\Support\InvalidarSesionesUsuario;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use App\Support\InvalidarSesionesUsuario;
 
 class CrearUsuariosSucursales extends Command
 {
@@ -21,10 +21,11 @@ class CrearUsuariosSucursales extends Command
         $filas = [];
 
         foreach (Sucursal::where('activa', true)->orderBy('nombre')->get() as $sucursal) {
-            $correo = Str::slug($sucursal->nombre) . '@mipastel.test';
+            $correo = Str::slug($sucursal->nombre).'@mipastel.test';
 
             if (User::where('email', $correo)->exists() && ! $this->option('resetear')) {
                 $filas[] = [$sucursal->nombre, $correo, '(ya existía, sin cambios)'];
+
                 continue;
             }
 
@@ -34,7 +35,7 @@ class CrearUsuariosSucursales extends Command
             $usuario = User::updateOrCreate(
                 ['email' => $correo],
                 [
-                    'name' => 'Tienda ' . $sucursal->nombre,
+                    'name' => 'Tienda '.$sucursal->nombre,
                     'password' => Hash::make($clave),
                     'rol' => 'sucursal',
                     'sucursal_id' => $sucursal->id,
