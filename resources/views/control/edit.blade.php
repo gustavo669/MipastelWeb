@@ -132,7 +132,7 @@
           </div>
           <div class="table-responsive tabla-anticipos">
             <table class="table table-hover table-bordered align-middle mb-0">
-              <thead><tr><th>Orden</th><th>Cliente</th><th class="col-telefono">Teléfono</th><th>Movimiento</th><th>Recibido por</th><th class="text-end">Monto</th></tr></thead>
+              <thead><tr><th>Orden</th><th>Cliente</th><th class="col-telefono">Teléfono</th><th>Movimiento</th><th class="text-end">Monto</th></tr></thead>
               <tbody>
                 @forelse ($anticipos as $anticipo)
                 <tr>
@@ -140,14 +140,13 @@
                   <td>{{ $anticipo['cliente'] ?? 'Registro anterior' }}</td>
                   <td class="col-telefono">{{ $anticipo['telefono'] ?? '—' }}</td>
                   <td>{{ ['anticipo' => 'Anticipo', 'abono' => 'Abono', 'devolucion' => 'Devolución'][$anticipo['tipo']] ?? 'Pago' }}</td>
-                  <td>{{ $anticipo['recibido_por'] ?? 'Histórico' }}</td>
                   <td class="text-end">Q{{ number_format($anticipo['monto'], 2) }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="6" class="text-center text-muted">No hay pagos ni devoluciones registrados en esta fecha.</td></tr>
+                <tr><td colspan="5" class="text-center text-muted">No hay pagos ni devoluciones registrados en esta fecha.</td></tr>
                 @endforelse
               </tbody>
-              <tfoot><tr class="fw-bold"><td colspan="5">Total neto de pagos y devoluciones</td><td class="text-end">Q{{ number_format($totalAnticipos, 2) }}</td></tr></tfoot>
+              <tfoot><tr class="fw-bold"><td colspan="4">Total neto de pagos y devoluciones</td><td class="text-end">Q{{ number_format($totalAnticipos, 2) }}</td></tr></tfoot>
             </table>
           </div>
         </div>
