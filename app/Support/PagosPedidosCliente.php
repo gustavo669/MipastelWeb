@@ -17,10 +17,30 @@ class PagosPedidosCliente
             ->value('total'), 2);
     }
 
-    public static function registrar(PedidoCliente $pedido, float $monto, User $usuario, string $tipo = 'abono'): PagoPedidoCliente
-    {
-        return DB::transaction(function () use ($pedido, $monto, $usuario, $tipo) {
+    public static function registrar(
+        PedidoCliente $pedido,
+        float $monto,
+        User $usuario,
+        string $tipo = 'abono',
+        ?string $idempotencyKey = null,
+    ): PagoPedidoCliente {
+        return DB::transaction(function () use ($pedido, $monto, $usuario, $tipo, $idempotencyKey) {
             $pedido = PedidoCliente::whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+
+            if ($idempotencyKey !== null) {
+                $pagoExistente = PagoPedidoCliente::where('idempotency_key', $idempotencyKey)->first();
+                if ($pagoExistente) {
+                    if ((int) $pagoExistente->pedido_cliente_id !== (int) $pedido->id
+                        || round((float) $pagoExistente->monto, 2) !== round($monto, 2)
+                        || $pagoExistente->tipo !== $tipo) {
+                        throw ValidationException::withMessages([
+                            'idempotency_key' => 'Este identificador ya se utilizó para otro pago.',
+                        ]);
+                    }
+
+                    return $pagoExistente;
+                }
+            }
 
             if ($pedido->estado === 'cancelado') {
                 throw ValidationException::withMessages(['monto' => 'No se pueden registrar pagos a un pedido cancelado.']);
@@ -38,6 +58,7 @@ class PagosPedidosCliente
                 'monto' => $monto,
                 'tipo' => $tipo,
                 'recibido_por' => $usuario->id,
+                'idempotency_key' => $idempotencyKey,
             ]);
 
             $pedido->anticipo = round($pagado + $monto, 2);

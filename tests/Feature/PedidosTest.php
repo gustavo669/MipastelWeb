@@ -255,14 +255,32 @@ class PedidosTest extends TestCase
         $this->assertSame('entregado', $pedido->estado);
         $this->assertSame(1, $pedido->pagos()->count());
 
+        $idempotencyKey = '9b9905e6-3533-4ba4-a809-2ebc5a963303';
         $this->actingAs($this->tiendaJutiapa)
             ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 25])
+            ->assertStatus(422)->assertJsonValidationErrors('idempotency_key');
+        $this->actingAs($this->tiendaJutiapa)
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", [
+                'monto' => 25,
+                'idempotency_key' => $idempotencyKey,
+            ])
             ->assertOk();
+        $this->postJson("/pedidos/clientes/{$pedido->id}/pagos", [
+            'monto' => 30,
+            'idempotency_key' => $idempotencyKey,
+        ])->assertStatus(422)->assertJsonValidationErrors('idempotency_key');
+        $this->postJson("/pedidos/clientes/{$pedido->id}/pagos", [
+            'monto' => 25,
+            'idempotency_key' => $idempotencyKey,
+        ])->assertOk();
         $this->assertEquals(75, $pedido->fresh()->anticipo);
         $this->assertEquals(300, $pedido->fresh()->saldo);
 
         $this->actingAs($this->tiendaJutiapa)
-            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 301])
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", [
+                'monto' => 301,
+                'idempotency_key' => 'bc7d3816-fcc8-4ed1-bf30-1cc79fb7bf1e',
+            ])
             ->assertStatus(422)->assertJsonValidationErrors('monto');
         $this->assertSame(2, $pedido->pagos()->count());
     }
@@ -273,7 +291,10 @@ class PedidosTest extends TestCase
         $pedido->update(['fecha' => today()->subDay()]);
 
         $this->actingAs($this->tiendaJutiapa)
-            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", ['monto' => 40])
+            ->postJson("/pedidos/clientes/{$pedido->id}/pagos", [
+                'monto' => 40,
+                'idempotency_key' => '6f7655b6-a77d-4c8f-a0b8-0990cb25ac04',
+            ])
             ->assertOk();
 
         $this->assertCount(0, AnticiposControlDiario::para(
@@ -320,7 +341,10 @@ class PedidosTest extends TestCase
         $pedido = $this->pedidoCliente($this->jutiapa);
 
         $this->actingAs($this->admin)
-            ->postJson("/admin/clientes/{$pedido->id}/pagos", ['monto' => 50])
+            ->postJson("/admin/clientes/{$pedido->id}/pagos", [
+                'monto' => 50,
+                'idempotency_key' => 'b7ef31a8-e8c1-43c0-ae48-c18624e2d6c3',
+            ])
             ->assertOk();
 
         $this->actingAs($this->admin)

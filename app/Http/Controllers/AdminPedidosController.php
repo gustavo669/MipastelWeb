@@ -209,9 +209,10 @@ class AdminPedidosController extends Controller
     {
         $datos = $request->validate([
             'monto' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:10000000'],
+            'idempotency_key' => ['required', 'uuid'],
         ]);
 
-        PagosPedidosCliente::registrar($pedido, (float) $datos['monto'], $request->user());
+        PagosPedidosCliente::registrar($pedido, (float) $datos['monto'], $request->user(), 'abono', $datos['idempotency_key']);
 
         return response()->json(['success' => true, 'message' => 'Pago registrado correctamente.']);
     }

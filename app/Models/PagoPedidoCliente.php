@@ -10,7 +10,7 @@ class PagoPedidoCliente extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['pedido_cliente_id', 'sucursal_id', 'fecha', 'monto', 'tipo', 'recibido_por'];
+    protected $fillable = ['pedido_cliente_id', 'sucursal_id', 'fecha', 'monto', 'tipo', 'recibido_por', 'idempotency_key'];
 
     protected $casts = ['fecha' => 'date', 'monto' => 'decimal:2'];
 

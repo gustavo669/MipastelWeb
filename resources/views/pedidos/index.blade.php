@@ -188,6 +188,7 @@
     </div>
   </div>
 </div>
+@include('partials.modal-abono')
 @endsection
 
 @push('scripts')
@@ -214,18 +215,6 @@ function mostrarTab(idBoton) {
   bootstrap.Tab.getOrCreateInstance(el(idBoton)).show();
 }
 
-async function registrarAbono(id) {
-  const monto = prompt('Monto recibido hoy (Q):');
-  if (monto === null || monto.trim() === '') return;
-  const r = await api('POST', URL_TIPO.c + '/' + id + '/pagos', { monto: monto });
-  if (r.sessionExpired) return;
-  if (r.ok) {
-    await cargarRegistrados();
-  } else {
-    alert(mensajeDeError(r.data));
-  }
-}
-
 /* Llamada al servidor: devuelve { ok, data }. Si el cuerpo es FormData se manda como multipart. */
 async function api(metodo, url, cuerpo) {
   const opciones = {
@@ -242,12 +231,14 @@ async function api(metodo, url, cuerpo) {
   if (resp.status === 401 || resp.status === 419 || (resp.redirected && new URL(resp.url).pathname === '/login')) {
     guardarBorradorSesion();
     window.location.assign('/login?sesion_vencida=1');
-    return { ok: false, sessionExpired: true, data: { message: 'Tu sesión venció, vuelve a iniciar sesión.' } };
+    return { ok: false, status: resp.status, sessionExpired: true, data: { message: 'Tu sesión venció, vuelve a iniciar sesión.' } };
   }
   let data = {};
   try { data = await resp.json(); } catch (e) { data = {}; }
-  return { ok: resp.ok, data: data };
+  return { ok: resp.ok, status: resp.status, data: data };
 }
+
+window.actualizarDespuesDeAbono = async () => cargarRegistrados();
 
 function guardarBorradorSesion() {
   const campos = {};

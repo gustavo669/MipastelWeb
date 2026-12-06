@@ -72,6 +72,7 @@
     </div>
   </div>
 </div>
+@include('partials.modal-abono')
 
 {{-- ===== Modal de edición (admin puede cambiar todo) ===== --}}
 <div class="modal fade" id="modalEditar" tabindex="-1">
@@ -146,8 +147,10 @@ async function api(metodo, url, cuerpo) {
   const resp = await fetch(url, opciones);
   let data = {};
   try { data = await resp.json(); } catch (e) { data = {}; }
-  return { ok: resp.ok, data: data };
+  return { ok: resp.ok, status: resp.status, data: data };
 }
+
+window.actualizarDespuesDeAbono = async () => aplicarFiltro();
 
 function mensajeDeError(data) {
   if (data && data.errors) {
@@ -316,17 +319,6 @@ async function guardarEdicion() {
 async function eliminar(tipo, id) {
   if (!confirm('¿Eliminar el pedido #' + id + '? Esta acción no se puede deshacer.')) return;
   const r = await api('DELETE', URL_TIPO[tipo] + '/' + id);
-  if (r.ok) {
-    await aplicarFiltro();
-  } else {
-    alert(mensajeDeError(r.data));
-  }
-}
-
-async function registrarAbono(id) {
-  const monto = prompt('Monto recibido hoy (Q):');
-  if (monto === null || monto.trim() === '') return;
-  const r = await api('POST', URL_TIPO.c + '/' + id + '/pagos', { monto: monto });
   if (r.ok) {
     await aplicarFiltro();
   } else {
