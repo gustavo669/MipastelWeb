@@ -11,7 +11,7 @@ class PedidoNormal extends Model
     public $timestamps = false;
 
     protected $fillable = ['sabor', 'tamano', 'cantidad', 'precio', 'sucursal_id',
-        'fecha', 'fecha_entrega', 'detalles', 'sabor_personalizado'];
+        'fecha', 'fecha_entrega', 'detalles', 'sabor_personalizado', 'idempotency_key'];
 
     protected $casts = ['fecha' => 'datetime', 'fecha_entrega' => 'datetime'];
 

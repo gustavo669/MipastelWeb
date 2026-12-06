@@ -205,6 +205,7 @@ const CLAVE_BORRADOR = 'mipastel:pedidos:borrador';
 let carrito = [];
 let registrados = { t: [], c: [] };
 let edicion = null; // { tipo: 't' | 'c', id: number }
+let registrandoPedidos = false;
 
 const el = (id) => document.getElementById(id);
 const dinero = (n) => 'Q' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -268,6 +269,9 @@ function restaurarBorradorSesion() {
   });
   ['t', 'c'].forEach(actualizarPrecios);
   carrito = Array.isArray(borrador.carrito) ? borrador.carrito : [];
+  carrito.forEach((pedido) => {
+    if (!pedido.idempotency_key) pedido.idempotency_key = nuevoIdempotencyKey();
+  });
   renderLista();
   if (borrador.fotoEnFormulario) {
     el('cFotoInfo').textContent = 'Vuelve a seleccionar la foto: los navegadores no permiten restaurar archivos después de iniciar sesión.';
@@ -410,7 +414,16 @@ async function agregar(p) {
     return;
   }
 
+  let idempotencyKey;
+  try {
+    idempotencyKey = nuevoIdempotencyKey();
+  } catch (error) {
+    alert('Este dispositivo no pudo generar un identificador seguro para el pedido. Actualiza el navegador e inténtalo de nuevo.');
+    return;
+  }
+
   const item = {
+    idempotency_key: idempotencyKey,
     tipo: p,
     sucursal_id: ES_ADMIN ? el('sucursalAdmin').value : null,
     sucursal_nombre: ES_ADMIN ? el('sucursalAdmin').options[el('sucursalAdmin').selectedIndex].textContent : '',
@@ -500,6 +513,7 @@ function cuerpoDe(item) {
     const cuerpo = {
       sabor: item.sabor, sabor_personalizado: item.sabor_personalizado, tamano: item.tamano,
       cantidad: item.cantidad, fecha_entrega: item.fecha_entrega, precio: item.precio,
+      idempotency_key: item.idempotency_key,
     };
     if (item.sucursal_id) cuerpo.sucursal_id = item.sucursal_id;
     return cuerpo;
@@ -507,6 +521,7 @@ function cuerpoDe(item) {
   const fd = new FormData();
   ['sabor', 'sabor_personalizado', 'tamano', 'cantidad', 'fecha_entrega', 'precio', 'nombre_cliente', 'telefono_cliente', 'anticipo', 'color', 'dedicatoria', 'detalles']
     .forEach((campo) => fd.append(campo, item[campo] == null ? '' : item[campo]));
+  fd.append('idempotency_key', item.idempotency_key);
   if (item.sucursal_id) fd.append('sucursal_id', item.sucursal_id);
   if (item.foto) fd.append('foto', item.foto, item.foto.name);
   return fd;
@@ -514,48 +529,59 @@ function cuerpoDe(item) {
 
 /* Registra uno por uno; los que se guardan salen de la lista y los que fallan se quedan para reintentar */
 async function registrarTodos() {
+  if (registrandoPedidos) return;
   if (!carrito.length) {
     alert('No hay pedidos en la lista');
     return;
   }
   if (!confirm('¿Registrar todos los pedidos?')) return;
 
-  const pendientes = carrito.slice();
-  const fallidos = [];
-  const errores = [];
-  let exitosos = 0;
+  registrandoPedidos = true;
+  const botonRegistrar = el('btnRegistrar');
+  botonRegistrar.disabled = true;
+  botonRegistrar.textContent = 'Registrando...';
+  try {
+    const pendientes = carrito.slice();
+    const fallidos = [];
+    const errores = [];
+    let exitosos = 0;
 
-  for (let i = 0; i < pendientes.length; i++) {
-    const item = pendientes[i];
-    try {
-      const r = await api('POST', URL_TIPO[item.tipo], cuerpoDe(item));
-      if (r.sessionExpired) return;
-      if (r.ok) {
-        exitosos++;
-      } else {
+    for (let i = 0; i < pendientes.length; i++) {
+      const item = pendientes[i];
+      try {
+        const r = await api('POST', URL_TIPO[item.tipo], cuerpoDe(item));
+        if (r.sessionExpired) return;
+        if (r.ok) {
+          exitosos++;
+        } else {
+          fallidos.push(item);
+          errores.push('Pedido ' + (i + 1) + ': ' + mensajeDeError(r.data));
+        }
+      } catch (e) {
         fallidos.push(item);
-        errores.push('Pedido ' + (i + 1) + ': ' + mensajeDeError(r.data));
+        errores.push('Pedido ' + (i + 1) + ': sin conexión con el servidor');
       }
-    } catch (e) {
-      fallidos.push(item);
-      errores.push('Pedido ' + (i + 1) + ': sin conexión con el servidor');
     }
-  }
 
-  carrito = fallidos;
-  renderLista();
+    carrito = fallidos;
+    renderLista();
 
-  if (fallidos.length) {
-    alert('Registrados: ' + exitosos + '. Con error: ' + fallidos.length + '\n\n' + errores.join('\n') +
-      '\n\nLos pedidos con error siguen en tu lista.');
-  } else {
-    alert('Se registraron ' + exitosos + ' pedido(s) correctamente');
-  }
+    if (fallidos.length) {
+      alert('Registrados: ' + exitosos + '. Con error: ' + fallidos.length + '\n\n' + errores.join('\n') +
+        '\n\nLos pedidos con error siguen en tu lista.');
+    } else {
+      alert('Se registraron ' + exitosos + ' pedido(s) correctamente');
+    }
 
-  if (exitosos) {
-    el('fechaBusqueda').value = new Date().toLocaleDateString('en-CA');
-    await cargarRegistrados();
-    if (!fallidos.length) mostrarTab('tab-registrados');
+    if (exitosos) {
+      el('fechaBusqueda').value = new Date().toLocaleDateString('en-CA');
+      await cargarRegistrados();
+      if (!fallidos.length) mostrarTab('tab-registrados');
+    }
+  } finally {
+    registrandoPedidos = false;
+    botonRegistrar.disabled = false;
+    botonRegistrar.textContent = 'Registrar todos';
   }
 }
 

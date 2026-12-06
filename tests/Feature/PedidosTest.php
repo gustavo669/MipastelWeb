@@ -117,17 +117,24 @@ class PedidosTest extends TestCase
 
     public function test_el_precio_sale_del_catalogo_y_no_de_lo_que_manda_el_navegador(): void
     {
-        $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/normales', [
+        $clave = '79d0f1ba-81ea-4f3f-b644-1f379c546b9a';
+        $datos = [
             'sabor' => 'Fresas',
             'tamano' => 'Mediano',
             'cantidad' => 2,
             'fecha_entrega' => today()->addDay()->toDateString(),
             'precio' => 1, // intento de abaratar el pedido
-        ])->assertCreated();
+            'idempotency_key' => $clave,
+        ];
+        $creado = $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/normales', $datos)->assertCreated();
+        $this->postJson('/pedidos/normales', $datos)
+            ->assertCreated()
+            ->assertJsonPath('id', $creado->json('id'));
 
         $pedido = PedidoNormal::firstOrFail();
         $this->assertEquals(125, $pedido->precio);
         $this->assertEquals(250, $pedido->fresh()->total);
+        $this->assertSame(1, PedidoNormal::count());
     }
 
     public function test_una_tienda_siempre_registra_en_su_propia_sucursal(): void
@@ -137,6 +144,7 @@ class PedidosTest extends TestCase
             'tamano' => 'Mediano',
             'cantidad' => 1,
             'fecha_entrega' => today()->toDateString(),
+            'idempotency_key' => '39910c48-e05e-497c-8938-bbf320620ac3',
             'sucursal_id' => $this->progreso->id, // intento de registrar en otra tienda
         ])->assertCreated();
 
@@ -187,6 +195,7 @@ class PedidosTest extends TestCase
             'tamano' => 'Mediano',
             'cantidad' => 1,
             'fecha_entrega' => today()->subDay()->toDateString(),
+            'idempotency_key' => '440f2078-9764-4372-9dd2-4c56830fa42e',
         ])->assertStatus(422)->assertJsonValidationErrors('fecha_entrega');
     }
 
@@ -200,9 +209,10 @@ class PedidosTest extends TestCase
             'tamano' => 'Grande',
             'cantidad' => 1,
             'fecha_entrega' => today()->addDay()->toDateString(),
+            'idempotency_key' => '7721e2fb-f07e-4e31-b39f-b84591fe9932',
         ])->assertStatus(422)->assertJsonValidationErrors('precio');
 
-        $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
+        $datos = [
             'nombre_cliente' => 'Ana López',
             'telefono_cliente' => '5555-0101',
             'sabor' => 'Otro',
@@ -211,14 +221,19 @@ class PedidosTest extends TestCase
             'cantidad' => 1,
             'precio' => 200,
             'fecha_entrega' => today()->addDay()->toDateString(),
-        ])->assertCreated();
+            'idempotency_key' => '7721e2fb-f07e-4e31-b39f-b84591fe9932',
+        ];
+        $creado = $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', $datos)->assertCreated();
+        $this->postJson('/pedidos/clientes', $datos)
+            ->assertCreated()
+            ->assertJsonPath('id', $creado->json('id'));
 
         $this->assertSame(1, PedidoCliente::count());
     }
 
     public function test_pedido_cliente_registra_pagos_por_fecha_y_actualiza_el_saldo_sin_editar_movimientos(): void
     {
-        $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', [
+        $datosPedido = [
             'nombre_cliente' => 'Ana López',
             'telefono_cliente' => '5555-0101',
             'sabor' => 'Fresas',
@@ -226,7 +241,12 @@ class PedidosTest extends TestCase
             'cantidad' => 2,
             'anticipo' => 50,
             'fecha_entrega' => today()->addDay()->toDateString(),
-        ])->assertCreated();
+            'idempotency_key' => '89392a0b-5562-4fd8-8758-51f8eabec78f',
+        ];
+        $creado = $this->actingAs($this->tiendaJutiapa)->postJson('/pedidos/clientes', $datosPedido)->assertCreated();
+        $this->postJson('/pedidos/clientes', $datosPedido)
+            ->assertCreated()
+            ->assertJsonPath('id', $creado->json('id'));
 
         $pedido = PedidoCliente::firstOrFail();
         $this->assertSame('pendiente', $pedido->estado);
@@ -239,6 +259,7 @@ class PedidosTest extends TestCase
             'tipo' => 'anticipo',
             'recibido_por' => $this->tiendaJutiapa->id,
         ]);
+        $this->assertSame(1, $pedido->pagos()->count());
         $this->assertSame(today()->toDateString(), $pedido->pagos()->firstOrFail()->fecha->toDateString());
 
         $this->putJson("/pedidos/clientes/{$pedido->id}", [
@@ -674,6 +695,7 @@ class PedidosTest extends TestCase
                     'tamano' => 'Mediano',
                     'cantidad' => 1,
                     'fecha_entrega' => today()->addDay()->toDateString(),
+                    'idempotency_key' => '54990c48-55ea-4cb0-861d-d89f3fb16e7a',
                 ])
                 ->assertCreated();
 
@@ -684,6 +706,7 @@ class PedidosTest extends TestCase
                 'tamano' => 'Mediano',
                 'cantidad' => 1,
                 'fecha_entrega' => today()->addDay()->toDateString(),
+                'idempotency_key' => '5de854c2-b5bf-46eb-ae51-adbb2b70c3f6',
             ])->assertCreated();
 
             $this->getJson('/pedidos/normales')->assertOk()->assertJsonCount(1, 'pedidos');

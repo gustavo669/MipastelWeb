@@ -10,6 +10,7 @@
         <input type="number" class="form-control form-control-lg" id="montoAbono" min="0.01" step="0.01" inputmode="decimal" required>
       </div>
       <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger me-auto" id="btnDescartarAbono" hidden>Descartar intento</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
         <button type="submit" class="btn btn-success" id="btnGuardarAbono">Registrar abono</button>
       </div>
@@ -20,16 +21,57 @@
 @push('scripts')
 <script>
 const CLAVE_ABONOS_PENDIENTES = 'mipastel:abonos-pendientes';
+const CLAVE_ABONOS_ANTERIORES = 'mipastel:abonos-pendientes';
+const VIGENCIA_ABONO_MS = 24 * 60 * 60 * 1000;
 let pedidoAbonoActual = null;
 let enviandoAbono = false;
+let abonosExpirados = new Set();
 
 function leerAbonosPendientes() {
-  const pendientes = sessionStorage.getItem(CLAVE_ABONOS_PENDIENTES);
-  return pendientes ? JSON.parse(pendientes) : {};
+  const ahora = Date.now();
+  let guardados = localStorage.getItem(CLAVE_ABONOS_PENDIENTES);
+  const pendientes = guardados ? JSON.parse(guardados) : {};
+  if (guardados === null) {
+    const anteriores = sessionStorage.getItem(CLAVE_ABONOS_ANTERIORES);
+    if (anteriores) {
+      const pendientesAnteriores = JSON.parse(anteriores);
+      Object.entries(pendientesAnteriores).forEach(([pedidoId, pendiente]) => {
+        if (!pendientes[pedidoId]) {
+          pendientes[pedidoId] = {
+            ...pendiente,
+            expiresAt: pendiente.expiresAt || ahora + VIGENCIA_ABONO_MS,
+          };
+        }
+      });
+      guardarAbonosPendientes(pendientes);
+      sessionStorage.removeItem(CLAVE_ABONOS_ANTERIORES);
+    }
+  }
+
+  abonosExpirados = new Set();
+  Object.keys(pendientes).forEach((pedidoId) => {
+    if (!pendientes[pedidoId].expiresAt || pendientes[pedidoId].expiresAt <= ahora) {
+      delete pendientes[pedidoId];
+      abonosExpirados.add(pedidoId);
+    }
+  });
+  if (abonosExpirados.size) guardarAbonosPendientes(pendientes);
+  return pendientes;
 }
 
 function guardarAbonosPendientes(pendientes) {
-  sessionStorage.setItem(CLAVE_ABONOS_PENDIENTES, JSON.stringify(pendientes));
+  localStorage.setItem(CLAVE_ABONOS_PENDIENTES, JSON.stringify(pendientes));
+}
+
+function confirmarNuevoAbonoTrasExpiracion(pedidoId) {
+  if (!abonosExpirados.has(pedidoId)) return true;
+  const confirmado = confirm('El intento anterior venció después de 24 horas. Antes de registrar otro abono, revisa la lista de pagos para confirmar si llegó. ¿Ya la revisaste?');
+  if (confirmado) {
+    abonosExpirados.delete(pedidoId);
+    document.getElementById('montoAbono').readOnly = false;
+    document.getElementById('btnDescartarAbono').hidden = true;
+  }
+  return confirmado;
 }
 
 function nuevoIdempotencyKey() {
@@ -52,12 +94,31 @@ function registrarAbono(id) {
     alert('No se pudieron leer los pagos pendientes guardados en este dispositivo.');
     return;
   }
+  if (!confirmarNuevoAbonoTrasExpiracion(pedidoAbonoActual)) return;
   const pendiente = pendientes[pedidoAbonoActual];
   const monto = document.getElementById('montoAbono');
   monto.value = pendiente ? pendiente.monto : '';
   monto.readOnly = Boolean(pendiente);
+  document.getElementById('btnDescartarAbono').hidden = !pendiente;
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAbono')).show();
 }
+
+document.getElementById('btnDescartarAbono').addEventListener('click', () => {
+  if (!pedidoAbonoActual || enviandoAbono) return;
+  if (!confirm('Descartar este intento elimina su identificador. Si el servidor ya recibió el pago, un nuevo abono podría duplicarlo. Revisa primero la lista de pagos. ¿Quieres continuar?')) return;
+
+  try {
+    const pendientes = leerAbonosPendientes();
+    delete pendientes[pedidoAbonoActual];
+    guardarAbonosPendientes(pendientes);
+  } catch (error) {
+    alert('No se pudo descartar el intento guardado. Conserva el mismo monto y vuelve a intentarlo.');
+    return;
+  }
+
+  document.getElementById('montoAbono').readOnly = false;
+  document.getElementById('btnDescartarAbono').hidden = true;
+});
 
 document.getElementById('formAbono').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -75,10 +136,11 @@ document.getElementById('formAbono').addEventListener('submit', async (event) =>
     alert('No se pudieron leer los pagos pendientes guardados en este dispositivo.');
     return;
   }
+  if (!confirmarNuevoAbonoTrasExpiracion(pedidoId)) return;
   let pendiente = pendientes[pedidoId];
   if (!pendiente) {
     try {
-      pendiente = { key: nuevoIdempotencyKey(), monto: monto.value };
+      pendiente = { key: nuevoIdempotencyKey(), monto: monto.value, expiresAt: Date.now() + VIGENCIA_ABONO_MS };
     } catch (error) {
       alert('Este dispositivo no pudo generar un identificador seguro para el pago. Actualiza el navegador e inténtalo de nuevo.');
       return;
@@ -91,6 +153,7 @@ document.getElementById('formAbono').addEventListener('submit', async (event) =>
       return;
     }
     monto.readOnly = true;
+    document.getElementById('btnDescartarAbono').hidden = false;
   }
 
   const boton = document.getElementById('btnGuardarAbono');
@@ -118,6 +181,7 @@ document.getElementById('formAbono').addEventListener('submit', async (event) =>
         try {
           guardarAbonosPendientes(pendientes);
           monto.readOnly = false;
+          document.getElementById('btnDescartarAbono').hidden = true;
         } catch (error) {
           alert('El servidor rechazó el abono, pero no se pudo borrar su identificador guardado. No cambies el monto; vuelve a intentarlo con la misma clave.');
         }
@@ -135,6 +199,7 @@ document.getElementById('formAbono').addEventListener('submit', async (event) =>
     if (pedidoAbonoActual === pedidoId) {
       bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAbono')).hide();
     }
+    document.getElementById('btnDescartarAbono').hidden = true;
     try {
       await window.actualizarDespuesDeAbono();
     } catch (error) {

@@ -12,7 +12,7 @@ class PedidoCliente extends Model
 
     protected $fillable = ['color', 'sabor', 'tamano', 'cantidad', 'precio', 'sucursal_id', 'fecha',
         'dedicatoria', 'detalles', 'sabor_personalizado', 'foto_path', 'fecha_entrega',
-        'nombre_cliente', 'telefono_cliente', 'anticipo', 'saldo', 'estado'];
+        'nombre_cliente', 'telefono_cliente', 'anticipo', 'saldo', 'estado', 'idempotency_key'];
 
     protected $casts = ['fecha' => 'datetime', 'fecha_entrega' => 'datetime'];
 

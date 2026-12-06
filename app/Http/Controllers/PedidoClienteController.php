@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\PedidosDeSucursal;
 use App\Models\PedidoCliente;
 use App\Models\Precio;
 use App\Support\PagosPedidosCliente;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -60,6 +61,18 @@ class PedidoClienteController extends Controller
     public function store(Request $request)
     {
         $sucursal = $this->sucursalDelUsuario($request);
+        $idempotencyKey = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+        ])['idempotency_key'];
+
+        $existente = PedidoCliente::where('idempotency_key', $idempotencyKey)->first();
+        if ($existente) {
+            if ((int) $existente->sucursal_id !== (int) $sucursal->id) {
+                throw ValidationException::withMessages(['idempotency_key' => 'Este identificador ya se utilizó para otro pedido.']);
+            }
+
+            return response()->json(['success' => true, 'id' => $existente->id, 'message' => 'Pedido de cliente registrado'], 201);
+        }
 
         $datos = $request->validate([
             'nombre_cliente' => ['required', 'string', 'max:150'],
@@ -126,7 +139,7 @@ class PedidoClienteController extends Controller
         }
 
         try {
-            $pedido = DB::transaction(function () use ($sucursal, $datos, $saborReal, $esOtro, $precio, $total, $fotoNombre, $anticipo, $request) {
+            $pedido = DB::transaction(function () use ($sucursal, $datos, $saborReal, $esOtro, $precio, $total, $fotoNombre, $anticipo, $request, $idempotencyKey) {
                 $pedido = PedidoCliente::create([
                     'sucursal_id' => $sucursal->id,
                     'fecha' => now(),
@@ -145,6 +158,7 @@ class PedidoClienteController extends Controller
                     'dedicatoria' => $datos['dedicatoria'] ?? null,
                     'detalles' => $datos['detalles'] ?? null,
                     'foto_path' => $fotoNombre,
+                    'idempotency_key' => $idempotencyKey,
                 ]);
 
                 if ($anticipo > 0) {
@@ -157,6 +171,18 @@ class PedidoClienteController extends Controller
             if ($fotoNombre) {
                 Storage::disk('public')->delete('uploads/'.$fotoNombre); // no dejar fotos huérfanas
             }
+
+            if ($e instanceof QueryException) {
+                $existente = PedidoCliente::where('idempotency_key', $idempotencyKey)->first();
+                if ($existente) {
+                    if ((int) $existente->sucursal_id !== (int) $sucursal->id) {
+                        throw ValidationException::withMessages(['idempotency_key' => 'Este identificador ya se utilizó para otro pedido.']);
+                    }
+
+                    return response()->json(['success' => true, 'id' => $existente->id, 'message' => 'Pedido de cliente registrado'], 201);
+                }
+            }
+
             throw $e;
         }
 

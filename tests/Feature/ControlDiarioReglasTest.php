@@ -109,6 +109,7 @@ class ControlDiarioReglasTest extends TestCase
     {
         $respuesta = $this->actingAs($this->tienda)->postJson('/pedidos/normales', [
             'sabor' => 'Fresas', 'tamano' => 'Mediano', 'cantidad' => 0, 'fecha_entrega' => '2020-01-01',
+            'idempotency_key' => '08ab8fe6-3a4e-4f92-b0fc-b94ec845c220',
         ]);
 
         $respuesta->assertStatus(422);

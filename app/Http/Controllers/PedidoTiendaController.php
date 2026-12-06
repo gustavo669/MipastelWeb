@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\PedidosDeSucursal;
 use App\Models\PedidoNormal;
 use App\Models\Precio;
 use App\Models\Sucursal;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -68,6 +69,18 @@ class PedidoTiendaController extends Controller
     public function store(Request $request)
     {
         $sucursal = $this->sucursalDelUsuario($request);
+        $idempotencyKey = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+        ])['idempotency_key'];
+
+        $existente = PedidoNormal::where('idempotency_key', $idempotencyKey)->first();
+        if ($existente) {
+            if ((int) $existente->sucursal_id !== (int) $sucursal->id) {
+                throw ValidationException::withMessages(['idempotency_key' => 'Este identificador ya se utilizó para otro pedido.']);
+            }
+
+            return response()->json(['success' => true, 'id' => $existente->id, 'message' => 'Pedido registrado'], 201);
+        }
 
         $datos = $request->validate([
             'sabor' => ['required', 'string', 'max:100'],
@@ -108,17 +121,29 @@ class PedidoTiendaController extends Controller
             }
         }
 
-        $pedido = PedidoNormal::create([
-            'sucursal_id' => $sucursal->id,
-            'fecha' => now(),
-            'sabor' => $saborReal,
-            'sabor_personalizado' => $esOtro ? $saborReal : null,
-            'tamano' => $datos['tamano'],
-            'cantidad' => $datos['cantidad'],
-            'precio' => $precio,
-            'fecha_entrega' => $datos['fecha_entrega'],
-            'detalles' => $datos['detalles'] ?? null,
-        ]);
+        try {
+            $pedido = PedidoNormal::create([
+                'sucursal_id' => $sucursal->id,
+                'fecha' => now(),
+                'sabor' => $saborReal,
+                'sabor_personalizado' => $esOtro ? $saborReal : null,
+                'tamano' => $datos['tamano'],
+                'cantidad' => $datos['cantidad'],
+                'precio' => $precio,
+                'fecha_entrega' => $datos['fecha_entrega'],
+                'detalles' => $datos['detalles'] ?? null,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+        } catch (QueryException $e) {
+            $existente = PedidoNormal::where('idempotency_key', $idempotencyKey)->first();
+            if (! $existente) {
+                throw $e;
+            }
+            if ((int) $existente->sucursal_id !== (int) $sucursal->id) {
+                throw ValidationException::withMessages(['idempotency_key' => 'Este identificador ya se utilizó para otro pedido.']);
+            }
+            $pedido = $existente;
+        }
 
         return response()->json(['success' => true, 'id' => $pedido->id, 'message' => 'Pedido registrado'], 201);
     }
