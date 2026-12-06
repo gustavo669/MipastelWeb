@@ -589,7 +589,8 @@ async function registrarTodos() {
 const estadoBadge = (p) => {
   const clases = { pendiente: 'bg-warning text-dark', entregado: 'bg-success', cancelado: 'bg-secondary' };
   const estado = p.estado || 'pendiente';
-  return '<span class="badge ' + clases[estado] + '">' + esc(estado) + '</span>';
+  return '<span class="badge ' + clases[estado] + '">' + esc(estado) + '</span>' +
+    (p.vencido ? ' <span class="badge bg-danger">Vencido</span>' : '');
 };
 
 const botonesDe = (p, tipo) => p.editable

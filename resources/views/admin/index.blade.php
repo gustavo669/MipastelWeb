@@ -62,6 +62,10 @@
     </div>
     <div class="tab-pane fade" id="panel-c">
       <div class="tarjeta">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div class="form-text">Cierra los pedidos pendientes con entrega anterior a hoy, en todas las sucursales</div>
+          <button type="button" class="btn btn-danger flex-shrink-0" id="btnCerrarVencidos">Cerrar pedidos viejos</button>
+        </div>
         <div class="table-responsive">
           <table class="table table-hover table-bordered align-middle">
             <thead class="table-light"><tr><th>ID</th><th>Tamaño</th><th>Sabor</th><th>Cant.</th><th>P. unit.</th><th>Total</th><th>Sucursal</th><th>Registro</th><th>Entrega</th><th>Cliente</th><th>Teléfono</th><th>Pagado neto</th><th>Saldo</th><th>Estado</th><th>Color</th><th>Dedicatoria</th><th>Detalles</th><th>Imagen</th><th>Acciones</th></tr></thead>
@@ -186,11 +190,12 @@ function filaNormal(p) {
     '<td class="text-center text-nowrap">' + botones(p, 'n') + '</td></tr>';
 }
 
-function badgeEstadoPedido(estado) {
+function badgeEstadoPedido(estado, vencido) {
   const valor = estado || 'pendiente';
   const clases = { pendiente: 'bg-warning text-dark', entregado: 'bg-success', cancelado: 'bg-secondary' };
   const clase = clases[valor] || 'bg-secondary';
-  return '<span class="badge ' + clase + '">' + esc(valor.charAt(0).toUpperCase() + valor.slice(1)) + '</span>';
+  return '<span class="badge ' + clase + '">' + esc(valor.charAt(0).toUpperCase() + valor.slice(1)) + '</span>' +
+    (vencido ? ' <span class="badge bg-danger">Vencido</span>' : '');
 }
 
 function filaCliente(p) {
@@ -204,7 +209,7 @@ function filaCliente(p) {
     '<td class="text-center">' + esc(p.fecha || '') + '</td><td class="text-center">' + esc(p.fecha_entrega || '') + '</td>' +
     '<td>' + celdaTexto(p.nombre_cliente) + '</td><td>' + celdaTexto(p.telefono_cliente) + '</td>' +
     '<td class="text-end">' + dinero(p.anticipo) + '</td><td class="text-end">' + dinero(p.saldo) + '</td>' +
-    '<td class="text-center">' + badgeEstadoPedido(p.estado) + '</td><td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
+    '<td class="text-center">' + badgeEstadoPedido(p.estado, p.vencido) + '</td><td class="text-center">' + color + '</td><td>' + celdaTexto(p.dedicatoria) + '</td><td>' + celdaTexto(p.detalles) + '</td>' +
     '<td class="text-center">' + imagen + '</td><td class="text-center text-nowrap">' + botones(p, 'c') + '</td></tr>';
 }
 
@@ -332,6 +337,24 @@ document.querySelectorAll('[data-rango]').forEach((b) => {
 });
 el('btnAplicar').addEventListener('click', aplicarFiltro);
 el('filtroSucursal').addEventListener('change', aplicarFiltro);
+el('btnCerrarVencidos').addEventListener('click', async () => {
+  if (!confirm('Se cerrarán todos los pedidos de cliente pendientes con fecha de entrega anterior a hoy, de todas las sucursales. No se registrarán devoluciones de anticipos. ¿Continuar?')) return;
+  const boton = el('btnCerrarVencidos');
+  boton.disabled = true;
+  try {
+    const r = await api('POST', '/admin/clientes/cerrar-vencidos');
+    if (!r.ok) {
+      alert(mensajeDeError(r.data));
+      return;
+    }
+    alert(r.data.message);
+    await aplicarFiltro();
+  } catch (e) {
+    alert('No se pudieron cerrar los pedidos vencidos: ' + e.message);
+  } finally {
+    boton.disabled = false;
+  }
+});
 ['fechaInicio', 'fechaFin'].forEach((id) => el(id).addEventListener('change', () => marcarRango(null)));
 el('btnGuardar').addEventListener('click', guardarEdicion);
 el('ePrecio').addEventListener('input', actualizarTotalEdicion);

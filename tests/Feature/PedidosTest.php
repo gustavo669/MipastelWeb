@@ -760,4 +760,76 @@ class PedidosTest extends TestCase
         $this->assertDatabaseMissing('pedidos_normales', ['id' => $normal->id]);
         $this->assertDatabaseMissing('pedidos_clientes', ['id' => $cliente->id]);
     }
+
+    public function test_admin_cierra_en_bloque_solo_pedidos_de_cliente_pendientes_vencidos_sin_devolver_anticipos(): void
+    {
+        $vencidoConAnticipo = $this->pedidoCliente($this->jutiapa, today()->subDay()->toDateString());
+        $vencidoSinAnticipo = $this->pedidoCliente($this->progreso, today()->subDay()->toDateString());
+        PagosPedidosCliente::registrar($vencidoConAnticipo, 50, $this->tiendaJutiapa, 'anticipo');
+
+        $entregaHoy = $this->pedidoCliente($this->jutiapa, today()->toDateString());
+        $entregaFutura = $this->pedidoCliente($this->progreso, today()->addDay()->toDateString());
+        $entregadoVencido = $this->pedidoCliente($this->jutiapa, today()->subDay()->toDateString());
+        $entregadoVencido->update(['estado' => 'entregado']);
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->postJson('/admin/clientes/cerrar-vencidos')
+            ->assertForbidden();
+
+        $this->actingAs($this->admin)
+            ->postJson('/admin/clientes/cerrar-vencidos')
+            ->assertOk()
+            ->assertJsonPath('cerrados', 2);
+
+        $this->assertSame('cancelado', $vencidoConAnticipo->fresh()->estado);
+        $this->assertSame('cancelado', $vencidoSinAnticipo->fresh()->estado);
+        $this->assertSame(50.0, (float) $vencidoConAnticipo->fresh()->anticipo);
+        $this->assertSame(0.0, (float) $vencidoConAnticipo->fresh()->saldo);
+        $this->assertSame(50.0, PagosPedidosCliente::totalNeto($vencidoConAnticipo->fresh()));
+        $this->assertDatabaseMissing('pagos_pedidos_clientes', [
+            'pedido_cliente_id' => $vencidoConAnticipo->id,
+            'tipo' => 'devolucion',
+        ]);
+        $this->assertDatabaseMissing('pagos_pedidos_clientes', [
+            'pedido_cliente_id' => $vencidoSinAnticipo->id,
+            'tipo' => 'devolucion',
+        ]);
+        $this->assertSame('pendiente', $entregaHoy->fresh()->estado);
+        $this->assertSame('pendiente', $entregaFutura->fresh()->estado);
+        $this->assertSame('entregado', $entregadoVencido->fresh()->estado);
+    }
+
+    public function test_listados_informan_si_un_pedido_pendiente_esta_vencido(): void
+    {
+        $vencido = $this->pedidoCliente($this->jutiapa, today()->subDay()->toDateString());
+        $entregaHoy = $this->pedidoCliente($this->jutiapa, today()->toDateString());
+        $entregado = $this->pedidoCliente($this->jutiapa, today()->subDay()->toDateString());
+        $entregado->update(['estado' => 'entregado']);
+
+        $tiendaPedidos = $this->actingAs($this->tiendaJutiapa)
+            ->getJson('/pedidos/clientes?fecha='.today()->toDateString())
+            ->assertOk()
+            ->json('pedidos');
+        $tiendaPorId = collect($tiendaPedidos)->keyBy('id');
+        $this->assertTrue($tiendaPorId[$vencido->id]['vencido']);
+        $this->assertFalse($tiendaPorId[$entregaHoy->id]['vencido']);
+        $this->assertFalse($tiendaPorId[$entregado->id]['vencido']);
+
+        $adminPedidos = $this->actingAs($this->admin)
+            ->getJson('/admin/clientes?'.http_build_query([
+                'fecha_inicio' => today()->toDateString(),
+                'fecha_fin' => today()->toDateString(),
+            ]))
+            ->assertOk()
+            ->json('pedidos');
+        $adminPorId = collect($adminPedidos)->keyBy('id');
+        $this->assertTrue($adminPorId[$vencido->id]['vencido']);
+        $this->assertFalse($adminPorId[$entregaHoy->id]['vencido']);
+        $this->assertFalse($adminPorId[$entregado->id]['vencido']);
+
+        $this->actingAs($this->admin)
+            ->get('/admin')
+            ->assertOk()
+            ->assertSee('Cerrar pedidos viejos');
+    }
 }

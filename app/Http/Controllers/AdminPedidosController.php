@@ -109,12 +109,39 @@ class AdminPedidosController extends Controller
                 'estado' => $p->estado,
                 'fecha' => $p->fecha?->format('Y-m-d H:i'),
                 'fecha_entrega' => $p->fecha_entrega?->toDateString(),
+                'vencido' => $p->estado === 'pendiente' && $p->fecha_entrega?->isBefore(today()),
                 'color' => $p->color,
                 'dedicatoria' => $p->dedicatoria,
                 'detalles' => $p->detalles,
                 'imagen' => $p->foto_path ? asset('storage/uploads/'.$p->foto_path) : null,
             ])->values(),
             'resumen' => $this->resumen($pedidos),
+        ]);
+    }
+
+    public function cerrarVencidos()
+    {
+        $cantidad = DB::transaction(function () {
+            $pedidos = PedidoCliente::where('estado', 'pendiente')
+                ->whereDate('fecha_entrega', '<', today()->toDateString())
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($pedidos as $pedido) {
+                $pedido->update([
+                    'estado' => 'cancelado',
+                    'anticipo' => PagosPedidosCliente::totalNeto($pedido),
+                    'saldo' => 0,
+                ]);
+            }
+
+            return $pedidos->count();
+        });
+
+        return response()->json([
+            'success' => true,
+            'cerrados' => $cantidad,
+            'message' => "Se cerraron {$cantidad} pedidos vencidos.",
         ]);
     }
 

@@ -47,6 +47,7 @@ class PedidoClienteController extends Controller
                 'saldo' => $p->estado === 'cancelado' ? 0 : round((float) $p->total - $p->pagado, 2),
                 'estado' => $p->estado,
                 'fecha_entrega' => $p->fecha_entrega?->toDateString(),
+                'vencido' => $p->estado === 'pendiente' && $p->fecha_entrega?->isBefore(today()),
                 'color' => $p->color,
                 'dedicatoria' => $p->dedicatoria,
                 'detalles' => $p->detalles,
