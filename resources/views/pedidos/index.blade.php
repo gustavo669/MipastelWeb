@@ -593,12 +593,21 @@ const estadoBadge = (p) => {
     (p.vencido ? ' <span class="badge bg-danger">Vencido</span>' : '');
 };
 
-const botonesDe = (p, tipo) => p.editable
-  ? (tipo === 'c' && p.estado !== 'cancelado' && p.saldo > 0
-      ? '<button type="button" class="btn btn-sm btn-outline-success me-1" data-pagar="' + p.id + '">Abonar</button>' : '') +
-    '<button type="button" class="btn btn-sm btn-primary me-1" data-editar="' + p.id + '" data-tipo="' + tipo + '">Editar</button>' +
-    '<button type="button" class="btn btn-sm btn-danger" data-eliminar="' + p.id + '" data-tipo="' + tipo + '">Eliminar</button>'
-  : '<span class="text-muted">-</span>';
+const botonesDe = (p, tipo) => {
+  if (tipo === 'c' && p.acciones_vencido) {
+    const abonar = p.estado !== 'cancelado' && p.saldo > 0
+      ? '<button type="button" class="btn btn-sm btn-outline-success me-1" data-pagar="' + p.id + '">Abonar</button>' : '';
+    const entregar = p.estado !== 'entregado'
+      ? '<button type="button" class="btn btn-sm btn-success me-1" data-entregar="' + p.id + '">Marcar entregado</button>' : '';
+    return (abonar + entregar) || '<span class="text-muted">-</span>';
+  }
+  return p.editable
+    ? (tipo === 'c' && p.estado !== 'cancelado' && p.saldo > 0
+        ? '<button type="button" class="btn btn-sm btn-outline-success me-1" data-pagar="' + p.id + '">Abonar</button>' : '') +
+      '<button type="button" class="btn btn-sm btn-primary me-1" data-editar="' + p.id + '" data-tipo="' + tipo + '">Editar</button>' +
+      '<button type="button" class="btn btn-sm btn-danger" data-eliminar="' + p.id + '" data-tipo="' + tipo + '">Eliminar</button>'
+    : '<span class="text-muted">-</span>';
+};
 
 const celdaTexto = (t) => t ? '<span class="d-inline-block recorte" title="' + esc(t) + '">' + esc(t) + '</span>' : '<span class="text-muted">-</span>';
 
@@ -677,7 +686,7 @@ async function guardarEdicion() {
   if (edicion.tipo === 'c') {
     const pedidoActual = registrados.c.find((p) => p.id === edicion.id);
     if (el('editEstado').value === 'cancelado' && pedidoActual.estado !== 'cancelado' &&
-        !confirm('Al cancelar se registrará la devolución de ' + dinero(pedidoActual.anticipo) + ' en la caja de hoy. ¿Continuar?')) return;
+        !confirm('Al cancelar este pedido dejará de contar en los reportes y se perderá el saldo pendiente. También se registrará la devolución de ' + dinero(pedidoActual.anticipo) + ' en la caja de hoy. ¿Continuar?')) return;
     cuerpo.nombre_cliente = el('editNombreCliente').value.trim();
     cuerpo.telefono_cliente = el('editTelefonoCliente').value.trim();
     cuerpo.estado = el('editEstado').value;
@@ -697,6 +706,17 @@ async function guardarEdicion() {
 async function eliminar(tipo, id) {
   if (!confirm('¿Eliminar este pedido? Esta acción no se puede deshacer.')) return;
   const r = await api('DELETE', URL_TIPO[tipo] + '/' + id);
+  if (r.sessionExpired) return;
+  if (r.ok) {
+    await cargarRegistrados();
+  } else {
+    alert(mensajeDeError(r.data));
+  }
+}
+
+async function marcarEntregado(id) {
+  if (!confirm('¿Marcar este pedido vencido como entregado? No cambiará sabor, tamaño, cantidad ni precio.')) return;
+  const r = await api('PUT', '/pedidos/clientes/' + id, { estado: 'entregado' });
   if (r.sessionExpired) return;
   if (r.ok) {
     await cargarRegistrados();
@@ -731,6 +751,8 @@ el('tablaLista').addEventListener('click', (ev) => {
 });
 ['tablaT', 'tablaC'].forEach((idCuerpo) => {
   el(idCuerpo).addEventListener('click', (ev) => {
+    const entregar = ev.target.closest('[data-entregar]');
+    if (entregar) return marcarEntregado(parseInt(entregar.getAttribute('data-entregar'), 10));
     const e = ev.target.closest('[data-editar]');
     if (e) return abrirEdicion(e.getAttribute('data-tipo'), parseInt(e.getAttribute('data-editar'), 10));
     const p = ev.target.closest('[data-pagar]');

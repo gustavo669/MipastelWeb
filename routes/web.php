@@ -73,6 +73,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
             Route::put('/normales/{pedido}', [AdminPedidosController::class, 'updateNormal']);
             Route::delete('/normales/{pedido}', [AdminPedidosController::class, 'destroyNormal']);
             Route::get('/clientes', [AdminPedidosController::class, 'clientes']);
+            Route::get('/clientes/cerrar-vencidos', [AdminPedidosController::class, 'vistaPreviaVencidos']);
             Route::post('/clientes/cerrar-vencidos', [AdminPedidosController::class, 'cerrarVencidos']);
             Route::put('/clientes/{pedido}', [AdminPedidosController::class, 'updateCliente']);
             Route::post('/clientes/{pedido}/pagos', [AdminPedidosController::class, 'registrarPago']);

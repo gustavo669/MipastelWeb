@@ -121,27 +121,92 @@ class AdminPedidosController extends Controller
 
     public function cerrarVencidos()
     {
-        $cantidad = DB::transaction(function () {
-            $pedidos = PedidoCliente::where('estado', 'pendiente')
-                ->whereDate('fecha_entrega', '<', today()->toDateString())
+        $datos = request()->validate([
+            'dias' => ['sometimes', 'integer', 'min:1', 'max:3650'],
+        ]);
+        $dias = (int) ($datos['dias'] ?? 7);
+        $limite = today()->subDays($dias);
+
+        $resultado = DB::transaction(function () use ($limite) {
+            $pedidos = PedidoCliente::with('pagos')->where('estado', 'pendiente')
+                ->whereDate('fecha_entrega', '<', $limite->toDateString())
                 ->lockForUpdate()
                 ->get();
 
+            $entregados = 0;
+            $pendientesRevision = 0;
             foreach ($pedidos as $pedido) {
-                $pedido->update([
-                    'estado' => 'cancelado',
-                    'anticipo' => PagosPedidosCliente::totalNeto($pedido),
-                    'saldo' => 0,
-                ]);
+                $pagado = PagosPedidosCliente::totalNeto($pedido);
+                $saldo = round((float) $pedido->total - $pagado, 2);
+                if ($saldo <= 0) {
+                    $pedido->update([
+                        'estado' => 'entregado',
+                        'anticipo' => $pagado,
+                        'saldo' => 0,
+                    ]);
+                    $entregados++;
+                } else {
+                    $pendientesRevision++;
+                }
             }
 
-            return $pedidos->count();
+            return [
+                'cerrados' => $entregados,
+                'entregados' => $entregados,
+                'pendientes_revision' => $pendientesRevision,
+                'total' => $pedidos->count(),
+            ];
         });
 
         return response()->json([
             'success' => true,
-            'cerrados' => $cantidad,
-            'message' => "Se cerraron {$cantidad} pedidos vencidos.",
+            ...$resultado,
+            'message' => "Se marcaron {$resultado['entregados']} pedidos sin saldo como entregados. {$resultado['pendientes_revision']} pedidos con saldo quedaron pendientes para revisión.",
+        ]);
+    }
+
+    public function vistaPreviaVencidos(Request $request)
+    {
+        $datos = $request->validate([
+            'dias' => ['sometimes', 'integer', 'min:1', 'max:3650'],
+        ]);
+        $dias = (int) ($datos['dias'] ?? 7);
+        $limite = today()->subDays($dias);
+
+        $pedidos = PedidoCliente::with(['sucursal', 'pagos'])
+            ->where('estado', 'pendiente')
+            ->whereDate('fecha_entrega', '<', $limite->toDateString())
+            ->get();
+
+        $porSucursal = [];
+        $entregados = 0;
+        $pendientesRevision = 0;
+        foreach ($pedidos as $pedido) {
+            $pagado = PagosPedidosCliente::totalNeto($pedido);
+            $saldo = round((float) $pedido->total - $pagado, 2);
+            $accion = $saldo <= 0 ? 'entregado' : 'revision';
+            if ($accion === 'entregado') {
+                $entregados++;
+            } else {
+                $pendientesRevision++;
+            }
+
+            $nombre = $pedido->sucursal?->nombre ?? 'Sin sucursal';
+            $porSucursal[$nombre] ??= ['entregados' => 0, 'revision' => 0];
+            $porSucursal[$nombre][$accion === 'entregado' ? 'entregados' : 'revision']++;
+        }
+        ksort($porSucursal);
+
+        return response()->json([
+            'dias' => $dias,
+            'limite' => $limite->toDateString(),
+            'total' => $pedidos->count(),
+            'entregados' => $entregados,
+            'pendientes_revision' => $pendientesRevision,
+            'por_sucursal' => collect($porSucursal)->map(fn ($cantidades, $nombre) => [
+                'sucursal' => $nombre,
+                ...$cantidades,
+            ])->values(),
         ]);
     }
 

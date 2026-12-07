@@ -53,6 +53,9 @@ class PedidoClienteController extends Controller
                 'detalles' => $p->detalles,
                 'imagen' => $this->urlFoto($p->foto_path),
                 'editable' => $this->esEditable($p),
+                'acciones_vencido' => $p->estado !== 'cancelado'
+                    && $p->fecha_entrega !== null
+                    && $p->fecha_entrega->toDateString() < today()->toDateString(),
             ])->values();
 
         return response()->json(['pedidos' => $pedidos]);
@@ -193,6 +196,21 @@ class PedidoClienteController extends Controller
     public function update(Request $request, PedidoCliente $pedido)
     {
         $this->autorizar($request, $pedido);
+        $pasado = $pedido->fecha_entrega !== null
+            && $pedido->fecha_entrega->toDateString() < today()->toDateString();
+
+        if ($pasado) {
+            $datos = $request->validate([
+                'estado' => ['required', 'in:entregado'],
+            ]);
+
+            $pedido = PedidoCliente::whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+            $this->autorizar($request, $pedido);
+            $pedido->update(['estado' => $datos['estado']]);
+
+            return response()->json(['success' => true, 'message' => 'Pedido marcado como entregado.']);
+        }
+
         abort_unless($this->esEditable($pedido), 422, 'No se pueden editar pedidos con fecha de entrega pasada.');
 
         $datos = $request->validate([

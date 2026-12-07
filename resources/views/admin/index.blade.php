@@ -63,8 +63,16 @@
     <div class="tab-pane fade" id="panel-c">
       <div class="tarjeta">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
-          <div class="form-text">Cierra los pedidos pendientes con entrega anterior a hoy, en todas las sucursales</div>
-          <button type="button" class="btn btn-danger flex-shrink-0" id="btnCerrarVencidos">Cerrar pedidos viejos</button>
+          <div class="d-flex align-items-end gap-2">
+            <div>
+              <label class="form-label mb-1" for="diasVencidos">Vencidos por más de</label>
+              <div class="input-group">
+                <input type="number" class="form-control" id="diasVencidos" value="7" min="1" max="3650">
+                <span class="input-group-text">días</span>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-danger flex-shrink-0" id="btnCerrarVencidos">Vista previa y cierre</button>
         </div>
         <div class="table-responsive">
           <table class="table table-hover table-bordered align-middle">
@@ -305,7 +313,7 @@ async function guardarEdicion() {
   if (edicion.tipo === 'c') {
     const pedidoActual = datos.c.find((p) => p.id === edicion.id);
     if (el('eEstado').value === 'cancelado' && pedidoActual.estado !== 'cancelado' &&
-        !confirm('Al cancelar se registrará la devolución de ' + dinero(pedidoActual.anticipo) + ' en la caja de hoy. ¿Continuar?')) return;
+        !confirm('Al cancelar este pedido dejará de contar en los reportes y se perderá el saldo pendiente. También se registrará la devolución de ' + dinero(pedidoActual.anticipo) + ' en la caja de hoy. ¿Continuar?')) return;
     cuerpo.nombre_cliente = el('eNombreCliente').value.trim();
     cuerpo.telefono_cliente = el('eTelefonoCliente').value.trim();
     cuerpo.estado = el('eEstado').value;
@@ -338,16 +346,31 @@ document.querySelectorAll('[data-rango]').forEach((b) => {
 el('btnAplicar').addEventListener('click', aplicarFiltro);
 el('filtroSucursal').addEventListener('change', aplicarFiltro);
 el('btnCerrarVencidos').addEventListener('click', async () => {
-  if (!confirm('Se cerrarán todos los pedidos de cliente pendientes con fecha de entrega anterior a hoy, de todas las sucursales. No se registrarán devoluciones de anticipos. ¿Continuar?')) return;
+  const dias = parseInt(el('diasVencidos').value, 10) || 7;
   const boton = el('btnCerrarVencidos');
   boton.disabled = true;
   try {
-    const r = await api('POST', '/admin/clientes/cerrar-vencidos');
+    const r = await api('GET', '/admin/clientes/cerrar-vencidos?dias=' + encodeURIComponent(dias));
     if (!r.ok) {
       alert(mensajeDeError(r.data));
       return;
     }
-    alert(r.data.message);
+    const porSucursal = (r.data.por_sucursal || []).map((s) =>
+      s.sucursal + ': ' + s.entregados + ' entregados, ' + s.revision + ' para revisión'
+    ).join('\n');
+    const resumen = 'Vista previa:\n' +
+      r.data.total + ' pedidos vencidos por más de ' + r.data.dias + ' días.\n' +
+      r.data.entregados + ' sin saldo pasarán a Entregado.\n' +
+      r.data.pendientes_revision + ' con saldo quedarán para revisión.\n' +
+      (porSucursal ? '\nPor sucursal:\n' + porSucursal : '');
+    if (!confirm(resumen + '\n\n¿Aplicar el cierre ahora?')) return;
+
+    const cierre = await api('POST', '/admin/clientes/cerrar-vencidos', { dias: dias });
+    if (!cierre.ok) {
+      alert(mensajeDeError(cierre.data));
+      return;
+    }
+    alert(cierre.data.message);
     await aplicarFiltro();
   } catch (e) {
     alert('No se pudieron cerrar los pedidos vencidos: ' + e.message);
