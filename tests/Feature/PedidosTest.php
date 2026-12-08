@@ -791,6 +791,22 @@ class PedidosTest extends TestCase
         $this->assertEquals(200, $pedido->fresh()->saldo);
     }
 
+    public function test_sucursal_no_puede_marcar_como_entregado_un_pedido_vencido_cancelado(): void
+    {
+        $pedido = $this->pedidoCliente($this->jutiapa, today()->subDay()->toDateString());
+        $pedido->update(['estado' => 'cancelado', 'saldo' => 0]);
+
+        $this->actingAs($this->tiendaJutiapa)
+            ->putJson("/pedidos/clientes/{$pedido->id}", [
+                'estado' => 'entregado',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Un pedido cancelado no se puede marcar como entregado.');
+
+        $this->assertSame('cancelado', $pedido->fresh()->estado);
+        $this->assertEquals(0, $pedido->fresh()->saldo);
+    }
+
     public function test_admin_cierra_en_bloque_solo_pedidos_de_cliente_pendientes_vencidos_sin_devolver_anticipos(): void
     {
         $vencidoConAnticipo = $this->pedidoCliente($this->jutiapa, today()->subDays(8)->toDateString());

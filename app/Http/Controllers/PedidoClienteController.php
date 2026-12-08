@@ -206,6 +206,12 @@ class PedidoClienteController extends Controller
 
             $pedido = PedidoCliente::whereKey($pedido->id)->lockForUpdate()->firstOrFail();
             $this->autorizar($request, $pedido);
+            if ($pedido->estado === 'cancelado') {
+                return response()->json([
+                    'message' => 'Un pedido cancelado no se puede marcar como entregado.',
+                ], 422);
+            }
+
             $pedido->update(['estado' => $datos['estado']]);
 
             return response()->json(['success' => true, 'message' => 'Pedido marcado como entregado.']);
